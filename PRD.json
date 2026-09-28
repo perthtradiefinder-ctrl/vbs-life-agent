@@ -70,8 +70,8 @@
       "id": "LA-05-01",
       "section": "LA-05",
       "title": "Add Gmail read/search adapter",
-      "passes": false,
-      "blocked": true,
+      "passes": true,
+      "blocked": false,
       "dependencies": ["LA-04-01"],
       "verification": ["npm test", "npm run provider:test", "npm run live:gmail"],
       "acceptance": [
@@ -81,7 +81,7 @@
         "Metadata-only mode does not issue Gmail body reads or q searches, and Gmail has no direct draft or send path",
         "A bounded live smoke test uses a dedicated Gmail test account and never prints mailbox content"
       ],
-      "evidence": "Built locally and covered by synthetic Gmail transport/provider tests. npm test and npm run provider:test passed. npm run live:gmail exited 2 before making a request because GMAIL_LIVE_ACCESS_TOKEN is not configured for a dedicated Gmail test account; no live Gmail evidence is claimed."
+      "evidence": "Built locally and covered by synthetic Gmail transport/provider tests. npm run live:gmail passed: Gmail live smoke completed bounded profile and read/search requests without printing mailbox content. npm test passed: build control, secret scanning, fixture policy, shell contract, security boundaries and provider contracts completed successfully."
     },
     {
       "id": "LA-06-01",
