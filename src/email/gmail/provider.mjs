@@ -9,13 +9,17 @@ import {
   normalizeThread
 } from '../contracts.mjs';
 import { EmailProvider } from '../provider.mjs';
+import { computeApprovalHash, normalizeOutboundContent } from '../../approval/content.mjs';
+import { ApprovalPermitError } from '../../approval/authority.mjs';
 import {
   GMAIL_METADATA_SCOPE,
   GMAIL_READONLY_SCOPE,
+  GMAIL_SEND_SCOPE,
   buildGmailAuthorizationUrl
 } from './oauth.mjs';
 
 const MESSAGE_HEADERS = ['From', 'To', 'Cc', 'Bcc', 'Subject', 'Date'];
+const ALLOWED_SCOPES = new Set([GMAIL_READONLY_SCOPE, GMAIL_METADATA_SCOPE, GMAIL_SEND_SCOPE]);
 
 function providerIdToInternal(prefix, providerId) {
   const encoded = Buffer.from(providerId, 'utf8').toString('base64url');
@@ -104,6 +108,35 @@ function folderSystem(labelId) {
   return systems.has(labelId) ? labelId.toLowerCase() : 'custom';
 }
 
+function encodedSubject(subject) {
+  if (!subject) return '';
+  return `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
+}
+
+function formatAddress(person) {
+  if (!person.name) return person.address;
+  const escaped = person.name.replace(/(["\\])/g, '\\$1');
+  return `"${escaped}" <${person.address}>`;
+}
+
+function recipientsHeader(list) {
+  return list.map(formatAddress).join(', ');
+}
+
+function buildRawMessage(content) {
+  const lines = [];
+  if (content.recipients.to.length) lines.push(`To: ${recipientsHeader(content.recipients.to)}`);
+  if (content.recipients.cc.length) lines.push(`Cc: ${recipientsHeader(content.recipients.cc)}`);
+  if (content.recipients.bcc.length) lines.push(`Bcc: ${recipientsHeader(content.recipients.bcc)}`);
+  lines.push(`Subject: ${encodedSubject(content.subject)}`);
+  lines.push('MIME-Version: 1.0');
+  lines.push('Content-Type: text/plain; charset=UTF-8');
+  lines.push('Content-Transfer-Encoding: 8bit');
+  lines.push('');
+  lines.push(content.body.replace(/\r?\n/g, '\r\n'));
+  return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
+}
+
 export class GmailEmailProvider extends EmailProvider {
   #accountId;
   #displayLabel;
@@ -111,13 +144,26 @@ export class GmailEmailProvider extends EmailProvider {
   #redirectUri;
   #scopes;
   #transport;
+  #approvalAuthority;
   #messageIds = new Map();
   #threadIds = new Map();
 
-  constructor({ accountId, displayLabel = 'Gmail account', clientId, redirectUri, scopes = [GMAIL_READONLY_SCOPE], transport } = {}) {
+  constructor({
+    accountId,
+    displayLabel = 'Gmail account',
+    clientId,
+    redirectUri,
+    scopes = [GMAIL_READONLY_SCOPE],
+    transport,
+    approvalAuthority = null
+  } = {}) {
     super();
-    if (typeof accountId !== 'string' || accountId.length === 0 || typeof displayLabel !== 'string' || displayLabel.length === 0) throw new TypeError('Gmail account identity is required');
-    if (!Array.isArray(scopes) || scopes.length === 0 || scopes.some((scope) => ![GMAIL_READONLY_SCOPE, GMAIL_METADATA_SCOPE].includes(scope))) throw new TypeError('Gmail adapter scopes are restricted to read-only scopes');
+    if (typeof accountId !== 'string' || accountId.length === 0 || typeof displayLabel !== 'string' || displayLabel.length === 0) {
+      throw new TypeError('Gmail account identity is required');
+    }
+    if (!Array.isArray(scopes) || scopes.length === 0 || scopes.some((scope) => !ALLOWED_SCOPES.has(scope))) {
+      throw new TypeError('Gmail adapter scopes are restricted to approved Gmail scopes');
+    }
     if (!transport || typeof transport.request !== 'function') throw new TypeError('Gmail API transport is required');
     this.#accountId = accountId;
     this.#displayLabel = displayLabel;
@@ -125,6 +171,7 @@ export class GmailEmailProvider extends EmailProvider {
     this.#redirectUri = redirectUri;
     this.#scopes = new Set(scopes);
     this.#transport = transport;
+    this.#approvalAuthority = approvalAuthority;
   }
 
   #trace(operation, { resourceType, providerId } = {}) {
@@ -137,6 +184,14 @@ export class GmailEmailProvider extends EmailProvider {
 
   #hasFullRead() {
     return this.#scopes.has(GMAIL_READONLY_SCOPE);
+  }
+
+  #hasRead() {
+    return this.#hasFullRead() || this.#scopes.has(GMAIL_METADATA_SCOPE);
+  }
+
+  #hasSend() {
+    return this.#scopes.has(GMAIL_SEND_SCOPE) && this.#approvalAuthority && typeof this.#approvalAuthority.consume === 'function';
   }
 
   #rememberMessage(providerMessageId) {
@@ -158,14 +213,20 @@ export class GmailEmailProvider extends EmailProvider {
       try {
         const decoded = Buffer.from(encoded, 'base64url').toString('utf8');
         if (decoded) return decoded;
-      } catch { /* fall through to provider ID handling */ }
+      } catch { /* fall through */ }
     }
     if (typeof value === 'string' && value.length > 0) return value;
     throw new EmailProviderError('invalid_request');
   }
 
-  async #request(operation, path, query = {}) {
-    return this.#transport.request({ path, query, traceRef: this.#trace(operation) });
+  async #request(operation, path, query = {}, options = {}) {
+    return this.#transport.request({
+      path,
+      query,
+      method: options.method || 'GET',
+      body: options.body,
+      traceRef: this.#trace(operation)
+    });
   }
 
   #normalizeMessage(raw, { includeBody = false } = {}) {
@@ -179,7 +240,7 @@ export class GmailEmailProvider extends EmailProvider {
     const threadId = this.#rememberThread(providerThreadId);
     const primaryLabel = labelIds.find((label) => label === 'INBOX') || labelIds[0] || 'ALL';
     const folderId = providerIdToInternal('folder_gmail', primaryLabel);
-    const normalized = normalizeMessage({
+    return normalizeMessage({
       id: messageId,
       accountId: this.#accountId,
       providerMessageId: raw.id,
@@ -199,7 +260,6 @@ export class GmailEmailProvider extends EmailProvider {
       readState: labelIds.includes('UNREAD') ? 'unread' : 'read',
       isDraft: labelIds.includes('DRAFT')
     });
-    return normalized;
   }
 
   async authorize({ state, codeChallenge } = {}) {
@@ -220,6 +280,7 @@ export class GmailEmailProvider extends EmailProvider {
   }
 
   async listAccounts({ limit = 1, cursor } = {}) {
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('listAccounts', { resourceType: 'account' }) });
     const pageSize = boundedLimit(limit);
     if (cursor) throw new EmailProviderError('invalid_request', { traceRef: this.#trace('listAccounts', { resourceType: 'account' }) });
     const profile = await this.#request('listAccounts', '/profile');
@@ -230,14 +291,14 @@ export class GmailEmailProvider extends EmailProvider {
       displayLabel: this.#displayLabel,
       connectionState: 'connected',
       capabilities: {
-        read: true,
-        metadataSearch: true,
+        read: this.#hasRead(),
+        metadataSearch: this.#hasRead(),
         fullSearch: this.#hasFullRead(),
         draft: false,
-        send: false,
-        folders: true,
-        threadSupport: true,
-        attachmentMetadata: true
+        send: this.#hasSend(),
+        folders: this.#hasRead(),
+        threadSupport: this.#hasRead(),
+        attachmentMetadata: this.#hasRead()
       }
     });
     return { items: pageSize > 0 ? [account] : [], nextCursor: null, traceRef: this.#trace('listAccounts', { resourceType: 'account' }) };
@@ -245,6 +306,7 @@ export class GmailEmailProvider extends EmailProvider {
 
   async listFolders({ accountId, limit = 20, cursor } = {}) {
     this.#requireAccount(accountId, 'listFolders');
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('listFolders', { resourceType: 'folder' }) });
     const pageSize = boundedLimit(limit);
     const offset = decodeFolderCursor(cursor);
     const response = await this.#request('listFolders', '/labels');
@@ -264,6 +326,7 @@ export class GmailEmailProvider extends EmailProvider {
 
   async search({ accountId, query = '', limit = 20, cursor } = {}) {
     this.#requireAccount(accountId, 'search');
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('search', { resourceType: 'message' }) });
     const pageSize = boundedLimit(limit);
     if (typeof query !== 'string' || query.length > 500) throw new EmailProviderError('invalid_request', { traceRef: this.#trace('search', { resourceType: 'message' }) });
     if (query && !this.#hasFullRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('search', { resourceType: 'message' }) });
@@ -281,6 +344,7 @@ export class GmailEmailProvider extends EmailProvider {
   }
 
   async #getNormalizedMessage(providerMessageId, { includeBody = false } = {}) {
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('getMessage', { resourceType: 'message', providerId: providerMessageId }) });
     if (includeBody && !this.#hasFullRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('getMessage', { resourceType: 'message', providerId: providerMessageId }) });
     const response = await this.#request('getMessage', `/messages/${encodeURIComponent(providerMessageId)}`, {
       format: includeBody ? 'full' : 'metadata',
@@ -298,6 +362,7 @@ export class GmailEmailProvider extends EmailProvider {
 
   async getThread({ accountId, threadId, includeBody = false } = {}) {
     this.#requireAccount(accountId, 'getThread');
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('getThread', { resourceType: 'thread' }) });
     const providerThreadId = this.#resolveProviderId(threadId, 'thread_gmail', this.#threadIds);
     if (includeBody && !this.#hasFullRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('getThread', { resourceType: 'thread', providerId: providerThreadId }) });
     const response = await this.#request('getThread', `/threads/${encodeURIComponent(providerThreadId)}`, { format: includeBody ? 'full' : 'metadata' });
@@ -317,11 +382,60 @@ export class GmailEmailProvider extends EmailProvider {
     throw new EmailProviderError('not_supported', { traceRef: this.#trace('createDraft', { resourceType: 'draft' }) });
   }
 
-  async sendApprovedDraft() {
-    throw new EmailProviderError('not_supported', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+  async sendApprovedDraft({
+    accountId,
+    recipients,
+    subject,
+    body,
+    threadId = null,
+    contentHash,
+    idempotencyKey,
+    approvalPermit
+  } = {}) {
+    this.#requireAccount(accountId, 'sendApprovedDraft');
+    if (!this.#hasSend()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+
+    const content = normalizeOutboundContent({
+      providerType: 'gmail',
+      accountId,
+      recipients,
+      subject,
+      body,
+      threadId
+    });
+    const computedHash = computeApprovalHash(content);
+    if (computedHash !== contentHash) throw new EmailProviderError('forbidden', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+
+    try {
+      this.#approvalAuthority.consume(approvalPermit, {
+        providerType: 'gmail',
+        accountId,
+        contentHash: computedHash,
+        idempotencyKey
+      });
+    } catch (error) {
+      if (error instanceof ApprovalPermitError) {
+        throw new EmailProviderError('forbidden', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+      }
+      throw error;
+    }
+
+    const payload = { raw: buildRawMessage(content) };
+    if (content.threadId) payload.threadId = this.#resolveProviderId(content.threadId, 'thread_gmail', this.#threadIds);
+    const response = await this.#request('sendApprovedDraft', '/messages/send', {}, { method: 'POST', body: payload });
+    if (!response || typeof response.id !== 'string' || response.id.length === 0) {
+      throw new EmailProviderError('unknown', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'message' }) });
+    }
+    return {
+      providerMessageId: response.id,
+      providerThreadId: typeof response.threadId === 'string' ? response.threadId : null,
+      idempotencyKey,
+      traceRef: this.#trace('sendApprovedDraft', { resourceType: 'message', providerId: response.id })
+    };
   }
 
   async health() {
+    if (!this.#hasRead()) throw new EmailProviderError('not_supported', { traceRef: this.#trace('health') });
     await this.#request('health', '/profile');
     return { status: 'ok', traceRef: this.#trace('health') };
   }
@@ -331,14 +445,14 @@ export class GmailEmailProvider extends EmailProvider {
     return {
       accountId: this.#accountId,
       capabilities: {
-        read: true,
-        metadataSearch: true,
+        read: this.#hasRead(),
+        metadataSearch: this.#hasRead(),
         fullSearch: this.#hasFullRead(),
         draft: false,
-        send: false,
-        folders: true,
-        threadSupport: true,
-        attachmentMetadata: true
+        send: this.#hasSend(),
+        folders: this.#hasRead(),
+        threadSupport: this.#hasRead(),
+        attachmentMetadata: this.#hasRead()
       },
       traceRef: this.#trace('capabilities', { resourceType: 'account' })
     };

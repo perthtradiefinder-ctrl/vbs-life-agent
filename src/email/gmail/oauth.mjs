@@ -3,10 +3,11 @@ import { EmailProviderError } from '../contracts.mjs';
 
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const GMAIL_METADATA_SCOPE = 'https://www.googleapis.com/auth/gmail.metadata';
+export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 export const GMAIL_AUTHORIZATION_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const GMAIL_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 
-const ALLOWED_READ_SCOPES = new Set([GMAIL_READONLY_SCOPE, GMAIL_METADATA_SCOPE]);
+const ALLOWED_SCOPES = new Set([GMAIL_READONLY_SCOPE, GMAIL_METADATA_SCOPE, GMAIL_SEND_SCOPE]);
 
 function required(value) {
   if (typeof value !== 'string' || value.length === 0) throw new EmailProviderError('invalid_request');
@@ -14,7 +15,7 @@ function required(value) {
 }
 
 function validateScopes(scopes) {
-  if (!Array.isArray(scopes) || scopes.length === 0 || scopes.some((scope) => !ALLOWED_READ_SCOPES.has(scope))) {
+  if (!Array.isArray(scopes) || scopes.length === 0 || scopes.some((scope) => !ALLOWED_SCOPES.has(scope))) {
     throw new EmailProviderError('invalid_request');
   }
   return [...new Set(scopes)];
