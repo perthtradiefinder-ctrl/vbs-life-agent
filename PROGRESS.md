@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - Product: VBS Life Agent
-- Commercial readiness: 42%
+- Commercial readiness: 30% (prior checkpoint; not recalculated in LA-08-01)
 - Portfolio state: Active Sprint
 - Current pilot: one connected Gmail account
 - Repository checkpoint: LA-08-01 grounded mail intelligence and chat is built, CI-tested and ready on the provider-neutral core; Gmail remains the only live provider required for the current pilot
