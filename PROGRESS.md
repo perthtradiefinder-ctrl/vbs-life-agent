@@ -5,9 +5,9 @@
 - Product: VBS Life Agent
 - Commercial readiness: 30%
 - Portfolio state: Active Sprint
-- Repository checkpoint: LA-07-01 built and contract-tested locally; Gmail, Outlook and IMAP/Yahoo live smoke gates are blocked; GitHub repository publication is being completed against the private perthtradiefinder-ctrl/vbs-life-agent repository
+- Repository checkpoint: LA-07-01 built and contract-tested locally; Gmail, Outlook and IMAP/Yahoo live smoke gates are blocked; GitHub repository publication is completed against the private perthtradiefinder-ctrl/vbs-life-agent repository
 - Current eligible story: none; remaining stories are dependency-gated by blocked provider live smokes
-- Feature implementation: LA-01-01 through LA-07-01 built locally; LA-05-01 through LA-07-01 are not fully passed because their live smoke gates are blocked; repository publication pending this checkpoint; not deployed or production-verified
+- Feature implementation: LA-01-01 through LA-07-01 built locally and published to the private GitHub repository; LA-05-01 through LA-07-01 are not fully passed because their live smoke gates are blocked; not deployed or production-verified
 - Provider live tests: Gmail, Outlook and IMAP/Yahoo smokes have not started because dedicated test account tokens/secrets are missing
 
 ## Evidence
@@ -39,4 +39,4 @@ Provide dedicated Gmail, Outlook and IMAP/Yahoo test account server-side configu
 | 2026-09-28 | Built LA-05-01 Gmail read/search adapter locally | `npm test` and `npm run provider:test` passed; `npm run live:gmail` blocked before request for missing dedicated test-account token |
 | 2026-09-28 | Built LA-06-01 Outlook Graph read/search adapter locally | `npm test` and `npm run provider:test` passed; `npm run live:outlook` blocked before request for missing dedicated test-account token |
 | 2026-09-28 | Built LA-07-01 Yahoo and generic IMAP/SMTP adapters locally | `npm test` and `npm run provider:test` passed; `npm run live:imap` blocked before request for missing dedicated test-account configuration |
-| 2026-09-28 | Reconciled private GitHub repository for publication | Remote `main` contained only initial placeholder `README.md`; local source will publish as the next fast-forward commit; no deployment is claimed |
+| 2026-09-28 | Published private GitHub repository source checkpoint | Remote `main` contained only initial placeholder `README.md`; local source was published as a fast-forward commit; no deployment is claimed |
