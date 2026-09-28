@@ -1,0 +1,22 @@
+name: LA-09 Controlled Gmail Send
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  controlled-send:
+    if: github.event.head_commit.message == 'Run approved LA-09 Gmail send smoke'
+    runs-on: ubuntu-latest
+    env:
+      GMAIL_LIVE_ACCESS_TOKEN: ${{ secrets.GMAIL_LIVE_ACCESS_TOKEN }}
+      GMAIL_SEND_TO: PerthTradieFinder@gmail.com
+      GMAIL_LIVE_SEND_APPROVAL_HASH: 46d2f20dcb8cbd60fa1c2eed4f73b676237af6a2d83dd0173101bf3f1d611d9a
+      GMAIL_TEST_ACCOUNT_LABEL: Dedicated Gmail test account
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run live:send-smoke
