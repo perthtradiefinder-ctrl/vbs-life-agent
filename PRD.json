@@ -208,7 +208,7 @@
       "section": "LA-09",
       "title": "Implement draft review approval and provider-independent send",
       "passes": false,
-      "blocked": false,
+      "blocked": true,
       "dependencies": [
         "LA-08-01"
       ],
@@ -216,7 +216,17 @@
         "npm test",
         "npm run approval:test",
         "npm run live:send-smoke"
-      ]
+      ],
+      "acceptance": [
+        "Draft content is held in the shared application layer and a draft never implies permission to send",
+        "Human review binds provider account, recipients, subject, body, thread context and a deterministic content hash",
+        "Any recipient, subject, body or bound-content edit invalidates the prior approval",
+        "Approvals expire, are single-use and issue a server-side send permit that provider adapters reject when missing, altered, expired or reused",
+        "The shared approval service provides idempotent send behavior, correct provider/account routing and no automatic resend after an ambiguous provider failure",
+        "Gmail outbound uses the gmail.send scope only for the outbound story and can send only through the shared approval service",
+        "One controlled live Gmail send smoke passes only after explicit exact-content human approval"
+      ],
+      "evidence": "Implementation is built and synthetic verification passed. GitHub Actions run 36494222530 completed `npm test` and `npm run approval:test` successfully, covering exact-content binding, edit invalidation, expiry, single-use permits, idempotency, provider routing, Gmail approval enforcement and ambiguous-send reconciliation. The exact `npm run live:send-smoke` command was then executed and exited before any Gmail request because a send-scoped GMAIL_LIVE_ACCESS_TOKEN and GMAIL_SEND_TO were not configured. Story remains blocked pending explicit human authorization of the controlled send, exact recipient confirmation and send-scoped Gmail authorization; no live send is claimed."
     },
     {
       "id": "LA-10-01",
