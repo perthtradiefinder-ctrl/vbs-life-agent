@@ -11,7 +11,7 @@
 - Feature implementation: LA-01-01 through LA-05-02 and LA-08-01 passed; LA-09-01 built but not passed; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: not deployed
 - Production verification: not production-verified
-- Provider live tests: Gmail read/search previously passed; one approved Gmail outbound attempt failed and no successful send is claimed; Outlook and IMAP/Yahoo remain deferred
+- Provider live tests: Gmail read/search previously passed; two explicitly approved Gmail outbound attempts failed non-ambiguously and no successful send is claimed; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-09-01 evidence
 
@@ -32,6 +32,7 @@
 - GitHub Actions run 36494821901: the approved send passed the content/approval gate and reached the provider path, then failed non-ambiguously with `send_failed_new_approval_required`; no successful send is claimed.
 - GitHub Actions run 36494963174: a read-only OAuth tokeninfo check returned HTTP 400 without printing token details, consistent with the stored short-lived Gmail access token being invalid or expired.
 - The one-time workflow that bound the approved recipient/content hash was removed after the failed attempt so it cannot fire on later commits.
+- A later explicitly approved retry used the original approval-bound workflow and again failed non-ambiguously at the provider boundary; no successful send is claimed.
 
 ## Security-invariant check for LA-09-01
 
