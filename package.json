@@ -18,7 +18,7 @@
     "live:outlook": "node scripts/live-outlook.mjs",
     "live:imap": "node scripts/live-imap.mjs",
     "live:send-smoke": "node scripts/live-send-smoke.mjs",
-    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test && npm run approval:test",
+    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test && npm run approval:test && npm run pilot:check",
     "build": "npm test"
   }
 }
