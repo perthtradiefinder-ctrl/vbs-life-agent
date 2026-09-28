@@ -2,17 +2,25 @@
 
 VBS Life Agent is a provider-neutral personal AI assistant for email and everyday admin.
 
-This repository is the technical source of truth for the Life Agent product. Gmail, Outlook/Hotmail/Microsoft 365, Yahoo and generic IMAP/SMTP read/search infrastructure is implemented locally behind the unified provider boundary. No live provider, deployment or production result is claimed in this checkpoint.
+## Current pilot
+
+The current pilot requires **one connected Gmail account**. Gmail read/search has passed its bounded live smoke gate.
+
+Outlook/Hotmail/Microsoft 365, Yahoo and generic IMAP/SMTP remain future provider-expansion paths behind the same unified `EmailProvider` boundary. Their live setup is deferred until the owner can complete it on a computer. They do not block the current Gmail-first pilot.
+
+## Source of truth
+
+- `MASTER_PRD.md` — consolidated product and current release scope.
+- `PRD.json` — executable story/dependency state.
+- `SECURITY_INVARIANTS.md` — non-negotiable security boundaries.
+- `ACCEPTANCE_TESTS.md` — release and provider test gates.
+- `PROGRESS.md` — evidence-based current checkpoint.
 
 ## Deterministic loop
 
-Read PROMPT.md and execute one iteration.
+Read `PROMPT.md` and execute one iteration.
 
-The repository contains the governing PRD, security invariants, acceptance tests, progress state, CI contract, fixture policy and local verification scripts. Run npm test before committing.
-
-## Current story
-
-LA-01-01 through LA-04-01 are verified. LA-05-01 through LA-07-01 are implemented and contract-tested locally but blocked on dedicated-account live smoke tests. LA-08-01 is dependency-gated until the provider live gates pass.
+Run `npm test` before committing. The next eligible implementation story after the Gmail-first scope consolidation is **LA-08-01 — grounded mail intelligence and chat**.
 
 ## Safety
 
