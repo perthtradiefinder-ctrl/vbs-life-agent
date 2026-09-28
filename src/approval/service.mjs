@@ -213,6 +213,7 @@ export class ApprovalService {
   async send({ approvalId } = {}) {
     const approval = this.#approval(approvalId);
     if (approval.state === 'SENT') return clone(approval.providerResult);
+    if (approval.state === 'EDITED') throw new ApprovalError('content_changed');
     if (TERMINAL_SEND_STATES.has(approval.state)) throw new ApprovalError('send_requires_reconciliation_or_new_approval');
     if (this.#expireIfNeeded(approval)) throw new ApprovalError('approval_expired');
     if (approval.state !== 'APPROVED') throw new ApprovalError('explicit_approval_required');
