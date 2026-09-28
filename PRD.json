@@ -226,21 +226,31 @@
         "Gmail outbound uses the gmail.send scope only for the outbound story and can send only through the shared approval service",
         "One controlled live Gmail send smoke passes only after explicit exact-content human approval"
       ],
-      "evidence": "Built and synthetic-tested. `npm test` and `npm run approval:test` passed, covering exact-content binding, edit invalidation, expiry, single-use permits, idempotency, provider/account routing, Gmail approval enforcement and ambiguous-send reconciliation. After earlier failed attempts with an invalid/expired token, a fresh Gmail token was verified by the scope diagnostic with `send=true`. The owner then explicitly approved the exact LA-09 smoke message to PerthTradieFinder@gmail.com. GitHub Actions run 36494821901, latest controlled-send job 109187250915, completed `npm run live:send-smoke` successfully. The log states: `Gmail live send smoke completed through the shared exact-content approval service without printing recipient or mailbox content.` No automatic resend was used."
+      "evidence": "Built and synthetic-tested. `npm test` and `npm run approval:test` passed, covering exact-content binding, edit invalidation, expiry, single-use permits, idempotency, provider/account routing, Gmail approval enforcement and ambiguous-send reconciliation. After earlier failed attempts with an invalid/expired token, a fresh Gmail token was verified by the scope diagnostic with `send=true`. The owner then explicitly approved the exact LA-09 smoke message to the confirmed dedicated test recipient. GitHub Actions run 36494821901, latest controlled-send job 109187250915, completed `npm run live:send-smoke` successfully. The log states: `Gmail live send smoke completed through the shared exact-content approval service without printing recipient or mailbox content.` No automatic resend was used."
     },
     {
       "id": "LA-10-01",
       "section": "LA-10",
       "title": "Complete PWA reminders people and Gmail pilot",
       "passes": false,
-      "blocked": false,
+      "blocked": true,
       "dependencies": [
         "LA-09-01"
       ],
       "verification": [
         "npm test",
         "npm run pilot:check"
-      ]
+      ],
+      "acceptance": [
+        "Installable PWA shell includes manifest, service worker, Home Screen guidance and offline shell caching",
+        "Reminders persist locally on-device using IndexedDB and support explicit waiting-on state tracking",
+        "People context persists locally on-device and remains separate from mailbox/provider data",
+        "Voice input is optional and feature-detected; unsupported browsers fall back to typing",
+        "The client represents Gmail as the active pilot provider without storing provider credentials or OAuth tokens",
+        "A reconciliation/rollback runbook exists for ambiguous sends, non-ambiguous failures, outbound disablement and PWA reset",
+        "The final iPhone pilot must be deployed over HTTPS and manually pass Add to Home Screen plus the critical navigation/reminders/people flow before LA-10 is marked passed"
+      ],
+      "evidence": "Built on the LA-10 story branch and merged to main after CI. GitHub Actions run 36500348888 passed `npm test`; the test chain explicitly ran `npm run pilot:check`. Pilot check passed installable-PWA markers, local reminders/people/waiting-on, optional voice, Gmail pilot status and rollback/reconciliation runbook checks. Secret scan, shell, security, provider, grounding and approval tests also passed. A read-only hosting audit found no existing dedicated VBS Life Agent Netlify project, so the story is blocked before deployment. No new site was created. LA-10 remains unpassed until an approved HTTPS deployment exists and iPhone Add-to-Home-Screen/critical-path UAT is confirmed."
     }
   ],
   "current_pilot": {
