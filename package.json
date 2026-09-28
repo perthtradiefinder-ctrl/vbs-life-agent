@@ -1,0 +1,20 @@
+{
+  "name": "vbs-life-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral VBS Life Agent build skeleton",
+  "scripts": {
+    "check": "node scripts/verify-build-control.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "fixtures:test": "node scripts/fixture-contract.mjs",
+    "shell:test": "node scripts/shell-contract.mjs",
+    "security:test": "node scripts/security-test.mjs",
+    "provider:test": "node scripts/provider-test.mjs",
+    "live:gmail": "node scripts/live-gmail.mjs",
+    "live:outlook": "node scripts/live-outlook.mjs",
+    "live:imap": "node scripts/live-imap.mjs",
+    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test",
+    "build": "npm test"
+  }
+}

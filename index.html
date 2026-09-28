@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f7f5f0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Life Agent">
+    <title>Ask · VBS Life Agent</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">VBS LIFE AGENT</p>
+          <h1 id="page-title">Ask</h1>
+        </div>
+        <button class="profile-button" type="button" aria-label="Open profile">NM</button>
+      </header>
+
+      <main class="content" id="app-main">
+        <section class="view" data-view-panel="ask" aria-labelledby="ask-heading">
+          <div class="hero-card">
+            <div class="hero-card__topline">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Private demo space</span>
+            </div>
+            <h2 id="ask-heading">What do you need help with?</h2>
+            <p>Ask a question, find a message or work out what needs your attention next.</p>
+          </div>
+
+          <form class="ask-form" id="ask-form">
+            <label for="ask-input">Ask Life Agent</label>
+            <textarea id="ask-input" rows="3" placeholder="Try “What should I follow up today?”"></textarea>
+            <div class="form-footer">
+              <span class="helper-text">Demo replies use synthetic information.</span>
+              <button class="primary-button" type="submit">Ask <span aria-hidden="true">↗</span></button>
+            </div>
+          </form>
+
+          <div class="assistant-response" id="ask-response" role="status" hidden>
+            <div class="response-mark" aria-hidden="true">✦</div>
+            <div>
+              <p class="card-kicker">Life Agent · demo</p>
+              <p id="response-text">I can help you review messages and follow-ups once an account is connected securely.</p>
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <div>
+              <p class="card-kicker">Start somewhere</p>
+              <h2>Quick questions</h2>
+            </div>
+          </div>
+          <div class="quick-prompts" aria-label="Quick questions">
+            <button type="button" data-quick-prompt="What should I follow up today?">What should I follow up today?</button>
+            <button type="button" data-quick-prompt="Show me anything important.">Show me anything important.</button>
+            <button type="button" data-quick-prompt="Which accounts are connected?">Which accounts are connected?</button>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="important" aria-labelledby="important-heading" hidden>
+          <div class="section-heading section-heading--large">
+            <div>
+              <p class="card-kicker">Reviewable signals</p>
+              <h2 id="important-heading">Important</h2>
+            </div>
+            <span class="count-badge">2</span>
+          </div>
+          <p class="context-note">These are synthetic examples. Life Agent will explain why something is important when mail is connected.</p>
+          <article class="mail-card">
+            <div class="mail-card__icon mail-card__icon--amber" aria-hidden="true">!</div>
+            <div class="mail-card__body">
+              <div class="mail-card__topline"><span>Demo sender</span><span>Today</span></div>
+              <h3>Appointment confirmation needs a reply</h3>
+              <p>Reason: it contains a date and a requested response.</p>
+              <span class="signal-tag">Needs review</span>
+            </div>
+          </article>
+          <article class="mail-card">
+            <div class="mail-card__icon mail-card__icon--blue" aria-hidden="true">$</div>
+            <div class="mail-card__body">
+              <div class="mail-card__topline"><span>Demo sender</span><span>Yesterday</span></div>
+              <h3>Invoice amount mentioned</h3>
+              <p>Reason: an amount was detected in the synthetic message.</p>
+              <span class="signal-tag signal-tag--blue">Amount found</span>
+            </div>
+          </article>
+        </section>
+
+        <section class="view" data-view-panel="mail" aria-labelledby="mail-heading" hidden>
+          <div class="section-heading section-heading--large">
+            <div>
+              <p class="card-kicker">Account centre</p>
+              <h2 id="mail-heading">Mail</h2>
+            </div>
+            <span class="status-pill">Read-only shell</span>
+          </div>
+          <div class="notice-card">
+            <span class="notice-card__icon" aria-hidden="true">i</span>
+            <div>
+              <h3>No provider accounts connected</h3>
+              <p>Provider data is unavailable in this shell. Connections will be handled by the secure server-side layer.</p>
+            </div>
+          </div>
+          <div class="provider-list" aria-label="Provider availability">
+            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Google mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--outlook">O</span><div><strong>Outlook / Microsoft 365</strong><small>Microsoft mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--yahoo">Y!</span><div><strong>Yahoo</strong><small>Yahoo mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--generic">@</span><div><strong>Generic IMAP / SMTP</strong><small>Compatible mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="reminders" aria-labelledby="reminders-heading" hidden>
+          <div class="section-heading section-heading--large">
+            <div>
+              <p class="card-kicker">Keep moving</p>
+              <h2 id="reminders-heading">Reminders</h2>
+            </div>
+            <button class="icon-button" type="button" aria-label="Add reminder">+</button>
+          </div>
+          <div class="empty-state">
+            <div class="empty-state__icon" aria-hidden="true">✓</div>
+            <h3>No reminders yet</h3>
+            <p>When a follow-up is found in a connected mailbox, it can appear here for your review.</p>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="people" aria-labelledby="people-heading" hidden>
+          <div class="section-heading section-heading--large">
+            <div>
+              <p class="card-kicker">Useful context</p>
+              <h2 id="people-heading">People</h2>
+            </div>
+            <button class="icon-button" type="button" aria-label="Add person">+</button>
+          </div>
+          <div class="empty-state">
+            <div class="empty-state__icon empty-state__icon--purple" aria-hidden="true">◌</div>
+            <h3>Your people list is ready when you are</h3>
+            <p>Life Agent will keep useful contact context separate from your mailbox and under your control.</p>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="Primary navigation">
+        <button class="nav-item nav-item--active" type="button" data-view="ask" aria-controls="app-main" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span><span>Ask</span></button>
+        <button class="nav-item" type="button" data-view="important" aria-controls="app-main"><span class="nav-icon" aria-hidden="true">!</span><span>Important</span></button>
+        <button class="nav-item" type="button" data-view="mail" aria-controls="app-main"><span class="nav-icon" aria-hidden="true">▱</span><span>Mail</span></button>
+        <button class="nav-item" type="button" data-view="reminders" aria-controls="app-main"><span class="nav-icon" aria-hidden="true">✓</span><span>Reminders</span></button>
+        <button class="nav-item" type="button" data-view="people" aria-controls="app-main"><span class="nav-icon" aria-hidden="true">◌</span><span>People</span></button>
+      </nav>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,148 @@
+{
+  "product": "VBS Life Agent",
+  "version": "1.0.0",
+  "positioning": "Personal AI assistant for email and everyday admin",
+  "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
+  "providers": ["gmail", "outlook", "yahoo", "generic_imap_smtp"],
+  "active_sprint": true,
+  "stories": [
+    {
+      "id": "LA-01-01",
+      "section": "LA-01",
+      "title": "Establish repository and deterministic build control",
+      "passes": true,
+      "blocked": false,
+      "dependencies": [],
+      "verification": ["npm run check", "npm run secret-scan", "npm run fixtures:test"],
+      "evidence": "Governing files, CI contract, synthetic-fixture rules and local verification scripts are present in this checkpoint."
+    },
+    {
+      "id": "LA-02-01",
+      "section": "LA-02",
+      "title": "Create the mobile Life Agent shell",
+      "passes": true,
+      "blocked": false,
+      "dependencies": ["LA-01-01"],
+      "verification": ["npm test", "npm run build"],
+      "acceptance": [
+        "Chat-first iPhone layout exists",
+        "Ask, Important, Mail, Reminders and People navigation exists",
+        "Unavailable provider data is clearly represented",
+        "No provider credentials are handled in the client"
+      ],
+      "evidence": "Built the responsive chat-first shell with five navigation areas, synthetic review states and explicit unavailable provider states. The client has no credential fields, network calls or browser credential storage. npm test and npm run build passed, including the shell contract and expanded secret scan."
+    },
+    {
+      "id": "LA-03-01",
+      "section": "LA-03",
+      "title": "Implement server-side session and credential boundary",
+      "passes": true,
+      "blocked": false,
+      "dependencies": ["LA-02-01"],
+      "verification": ["npm test", "npm run security:test"],
+      "acceptance": [
+        "Authenticated sessions use opaque, signed, expiring and revocable server-side records",
+        "Session cookies are HttpOnly, Secure and SameSite=Lax by default and contain no user identity",
+        "Provider credentials are encrypted with AES-256-GCM and stored only as account-bound sealed envelopes",
+        "The persisted credential store uses restrictive server-side file permissions and never stores plaintext credential values",
+        "The client does not import server secrets, session storage or credential-vault code"
+      ],
+      "evidence": "Implemented server-only SessionStore, environment-backed security configuration, AES-256-GCM CredentialVault, memory and restrictive JSON-file sealed stores, and deterministic security tests. npm test and npm run security:test passed with synthetic values only; no provider adapters or send paths were added."
+    },
+    {
+      "id": "LA-04-01",
+      "section": "LA-04",
+      "title": "Implement the normalized EmailProvider contract and fake adapter",
+      "passes": true,
+      "blocked": false,
+      "dependencies": ["LA-03-01"],
+      "verification": ["npm test", "npm run provider:test"],
+      "acceptance": [
+        "The provider-neutral contract covers normalized accounts, messages, threads, people, recipients, attachments, folders, read state, provider IDs and capabilities",
+        "Every provider exposes the shared authorize, account, folder, search, message, thread, draft, approved-send, health and capability operations",
+        "The fake adapter uses synthetic fixtures and proves account-scoped bounded pagination, provider references and thread ordering",
+        "Attachment results contain metadata references only and no attachment content is retrieved",
+        "Provider failures map to safe error categories and the fake adapter cannot send directly"
+      ],
+      "evidence": "Implemented the normalized EmailProvider contract, canonical entity normalizers, safe provider errors, trace-safe references, synthetic multi-account fixtures and a send-disabled FakeEmailProvider. npm test and npm run provider:test passed; no live provider code, credentials or mailbox data were added."
+    },
+    {
+      "id": "LA-05-01",
+      "section": "LA-05",
+      "title": "Add Gmail read/search adapter",
+      "passes": false,
+      "blocked": true,
+      "dependencies": ["LA-04-01"],
+      "verification": ["npm test", "npm run provider:test", "npm run live:gmail"],
+      "acceptance": [
+        "Server-side Gmail authorization-code and refresh helpers use only read-only Gmail scopes",
+        "Gmail implements the shared EmailProvider account, folder, search, message, thread, health and capability operations",
+        "Search and message retrieval use bounded pages, opaque cursors, normalized IDs and metadata-only attachment references",
+        "Metadata-only mode does not issue Gmail body reads or q searches, and Gmail has no direct draft or send path",
+        "A bounded live smoke test uses a dedicated Gmail test account and never prints mailbox content"
+      ],
+      "evidence": "Built locally and covered by synthetic Gmail transport/provider tests. npm test and npm run provider:test passed. npm run live:gmail exited 2 before making a request because GMAIL_LIVE_ACCESS_TOKEN is not configured for a dedicated Gmail test account; no live Gmail evidence is claimed."
+    },
+    {
+      "id": "LA-06-01",
+      "section": "LA-06",
+      "title": "Add Outlook Graph read/search adapter",
+      "passes": false,
+      "blocked": true,
+      "dependencies": ["LA-04-01"],
+      "verification": ["npm test", "npm run provider:test", "npm run live:outlook"],
+      "acceptance": [
+        "Server-side Microsoft Graph authorization-code and refresh helpers use only read-only mail scopes",
+        "Outlook implements the shared EmailProvider account, folder, search, message, thread, health and capability operations",
+        "Search and message retrieval use bounded pages, opaque Graph next-link cursors, normalized IDs and metadata-only attachment references",
+        "Mail.ReadBasic mode does not issue body reads or Graph search queries, and Outlook has no direct draft or send path",
+        "A bounded live smoke test uses a dedicated Outlook test account and never prints mailbox content"
+      ],
+      "evidence": "Built locally and covered by synthetic Outlook Graph transport/provider tests. npm test and npm run provider:test passed. npm run live:outlook exited 2 before making a request because OUTLOOK_LIVE_ACCESS_TOKEN is not configured for a dedicated Outlook test account; no live Outlook evidence is claimed."
+    },
+    {
+      "id": "LA-07-01",
+      "section": "LA-07",
+      "title": "Add Yahoo and generic IMAP/SMTP adapters",
+      "passes": false,
+      "blocked": true,
+      "dependencies": ["LA-04-01"],
+      "verification": ["npm test", "npm run provider:test", "npm run live:imap"],
+      "acceptance": [
+        "Yahoo is implemented as a constrained TLS IMAP/SMTP profile using server-side app-password configuration only",
+        "Generic IMAP/SMTP implements the shared EmailProvider account, folder, search, message, thread, health and capability operations",
+        "Search and message retrieval use bounded pages, opaque cursors, normalized IDs and metadata-only attachment references",
+        "Generic IMAP capability flags make provider limitations explicit, and neither Yahoo nor IMAP has a direct draft or send path",
+        "A bounded live smoke test uses a dedicated IMAP test account and never prints mailbox content"
+      ],
+      "evidence": "Built locally and covered by synthetic Yahoo and generic IMAP/SMTP transport/provider tests. npm test and npm run provider:test passed. npm run live:imap exited 2 before making a request because IMAP_HOST, IMAP_PORT, IMAP_USERNAME and IMAP_PASSWORD are not configured for a dedicated IMAP test account; no live Yahoo or IMAP evidence is claimed."
+    },
+    {
+      "id": "LA-08-01",
+      "section": "LA-08",
+      "title": "Implement grounded mail intelligence and chat",
+      "passes": false,
+      "blocked": false,
+      "dependencies": ["LA-05-01", "LA-06-01", "LA-07-01"],
+      "verification": ["npm test", "npm run grounding:test"]
+    },
+    {
+      "id": "LA-09-01",
+      "section": "LA-09",
+      "title": "Implement draft review approval and provider-independent send",
+      "passes": false,
+      "blocked": false,
+      "dependencies": ["LA-08-01"],
+      "verification": ["npm test", "npm run approval:test", "npm run live:send-smoke"]
+    },
+    {
+      "id": "LA-10-01",
+      "section": "LA-10",
+      "title": "Complete PWA reminders people and multi-provider pilot",
+      "passes": false,
+      "blocked": false,
+      "dependencies": ["LA-09-01"],
+      "verification": ["npm test", "npm run pilot:check"]
+    }
+  ]
+}
