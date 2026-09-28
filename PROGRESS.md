@@ -3,56 +3,67 @@
 ## Current checkpoint
 
 - Product: VBS Life Agent
-- Commercial readiness: 30% (prior checkpoint; not recalculated in LA-09-01)
+- Commercial readiness: 30% (prior checkpoint; not recalculated in LA-10-01)
 - Portfolio state: Active Sprint
 - Current pilot: one connected Gmail account
-- Repository checkpoint: LA-09-01 approval/send gate passed with one explicitly approved live Gmail send through the shared approval service
-- Current eligible story: LA-10-01 — Complete PWA reminders people and Gmail pilot
-- Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-06-01 and LA-07-01 remain deferred from live activation
+- Repository checkpoint: LA-10-01 PWA/reminders/people pilot shell is built and CI-tested on main; deployment and iPhone UAT are not yet completed
+- Current eligible story: none; LA-10-01 is blocked on an approved HTTPS deployment and manual iPhone critical-path verification
+- Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 built/tested but not passed; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: not deployed
 - Production verification: not production-verified
 - Provider live tests: Gmail read/search passed previously; Gmail outbound controlled send passed; Outlook and IMAP/Yahoo remain deferred
 
-## LA-09-01 evidence
+## LA-10-01 evidence
 
-- Shared server-side approval service and approval authority are implemented.
-- Draft creation does not imply permission to send.
-- Review binds provider account, recipients, subject, body, thread context and deterministic content hash.
-- Editing approved content invalidates the prior approval.
-- Approvals expire and signed send permits are single-use.
-- Provider sends reject missing, altered, expired or reused approval permits before network I/O.
-- Successful send calls are idempotent and duplicate provider calls are prevented.
-- Retryable/timeout provider failures become AMBIGUOUS and cannot auto-resend; explicit reconciliation is required.
-- Gmail outbound uses `gmail.send` only through `sendApprovedDraft` after the shared approval service issues a valid permit.
-- `npm test` passed.
-- `npm run approval:test` passed.
-- Fresh Gmail token scope diagnostic passed with `send=true`.
-- The owner explicitly approved the exact LA-09 test email to the confirmed recipient.
-- GitHub Actions run 36494821901, latest controlled-send job 109187250915: `npm run live:send-smoke` passed.
-- Success evidence: `Gmail live send smoke completed through the shared exact-content approval service without printing recipient or mailbox content.`
+- Added an installable PWA manifest, service worker and Home Screen installation guidance.
+- Added offline shell caching without caching provider credentials or mailbox content.
+- Added local reminders stored in IndexedDB.
+- Added explicit Waiting on tracking and counts.
+- Added local People context stored separately from mailbox/provider data.
+- Added optional feature-detected voice input with typing fallback.
+- Updated the Mail view to show Gmail as the active pilot provider while keeping Outlook/Yahoo/generic paths deferred.
+- Added `PILOT_RUNBOOK.md` covering ambiguous-send reconciliation, definite-send failures, disabling outbound, provider rollback, PWA reset and sensitive-data review.
+- Updated shell/pilot contracts so the completed Gmail-first pilot state is verified rather than the older disconnected-shell state.
+- GitHub Actions run 36500348888: `npm test` passed.
+- The `npm test` chain explicitly ran `npm run pilot:check`.
+- Pilot check passed installable PWA markers, reminders/people/waiting-on, optional voice, Gmail pilot status and rollback/reconciliation runbook checks.
+- Secret scan passed with no credential-shaped values found.
+- Read-only Netlify audit found no existing dedicated Life Agent deployment in the authoritative VBS team; no replacement or duplicate site was created.
 
-## Security-invariant check for LA-09-01
+## Security-invariant check for LA-10-01
 
-- No secrets, tokens, passwords or mailbox message contents were committed.
-- Gmail send capability remains behind the shared approval service.
-- Approval bound provider account, recipient, subject, body and content hash.
-- The successful live send used fresh explicit human approval.
-- The send permit was single-use.
-- No automatic resend occurred.
-- Logs did not print the recipient or mailbox content.
+- No provider token, password, client secret or mailbox content was added to client code.
+- Client-side persistence is limited to user-created reminders and people context in IndexedDB.
+- Mailbox/provider credentials remain server-side.
+- The PWA service worker caches only static shell assets.
 - Provider-neutral architecture remains intact.
+- Gmail outbound remains behind the shared approval service.
+- Ambiguous sends remain no-auto-resend.
+- Real recipient mailbox details were not copied from the user-provided confirmation screenshot into project files.
+- The historical LA-09 evidence in PRD was normalized to refer to a confirmed dedicated test recipient rather than storing the real recipient address.
 
 ## Remaining blocker
 
-None for LA-09-01.
+LA-10-01 requires an HTTPS deployment before the installable iPhone PWA can be truthfully verified end to end.
 
-Outlook, Yahoo and generic IMAP/SMTP live activation remains deferred and does not block the Gmail-first pilot.
+There is currently no dedicated VBS Life Agent site in the authoritative Netlify team.
 
-## Next action
+Creating a new hosting project/deployment is an external deployment action and has not been performed without owner confirmation.
 
-Execute **LA-10-01 — Complete PWA reminders people and Gmail pilot**.
+After deployment, manual iPhone UAT must confirm:
 
-That story must preserve the existing Gmail-first pilot, provider-neutral architecture, approval boundary and security invariants.
+1. The secure URL opens in Safari.
+2. Share → Add to Home Screen installs Life Agent.
+3. The installed app opens standalone.
+4. Ask, Important, Mail, Reminders and People navigation works.
+5. A local reminder persists after closing/reopening the PWA.
+6. A Waiting on reminder is counted correctly.
+7. A local People record persists after closing/reopening the PWA.
+8. No provider credentials are exposed in the client.
+
+## Next action after approval
+
+Create or connect one dedicated VBS Life Agent HTTPS deployment from the existing `perthtradiefinder-ctrl/vbs-life-agent` repository, then run iPhone UAT. Do not create duplicate provider-specific applications.
 
 ## Change log
 
@@ -65,5 +76,5 @@ That story must preserve the existing Gmail-first pilot, provider-neutral archit
 | 2026-09-28 | Passed LA-05-01 Gmail read/search live smoke gate | `npm run live:gmail` and `npm test` passed |
 | 2026-09-29 | Consolidated current pilot to one Gmail account | LA-05-02; provider-neutral expansion paths retained |
 | 2026-09-29 | Built and passed LA-08-01 grounded mail intelligence and chat | Grounding tests passed |
-| 2026-09-29 | Built LA-09-01 approval/send boundary | `npm test` and `npm run approval:test` passed |
 | 2026-09-29 | Passed LA-09-01 controlled Gmail send gate | Explicit approval + successful `npm run live:send-smoke` through shared approval service |
+| 2026-09-29 | Built LA-10-01 PWA/reminders/people pilot shell | CI `npm test` passed including `pilot:check`; blocked on approved HTTPS deployment + iPhone UAT |
