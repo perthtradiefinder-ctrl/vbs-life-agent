@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="Life Agent">
     <title>Ask · VBS Life Agent</title>
     <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/life-agent.svg">
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/src/main.js"></script>
   </head>
@@ -19,7 +20,7 @@
           <p class="eyebrow">VBS LIFE AGENT</p>
           <h1 id="page-title">Ask</h1>
         </div>
-        <button class="profile-button" type="button" aria-label="Open profile">NM</button>
+        <button class="profile-button" type="button" aria-label="Open profile">LA</button>
       </header>
 
       <main class="content" id="app-main">
@@ -27,17 +28,29 @@
           <div class="hero-card">
             <div class="hero-card__topline">
               <span class="status-dot" aria-hidden="true"></span>
-              <span>Private demo space</span>
+              <span>Gmail-first private pilot</span>
             </div>
             <h2 id="ask-heading">What do you need help with?</h2>
-            <p>Ask a question, find a message or work out what needs your attention next.</p>
+            <p>Ask about connected mail, capture a follow-up, or keep track of the people you are waiting on.</p>
           </div>
+
+          <aside class="install-card" id="install-card" aria-label="Install Life Agent">
+            <div>
+              <p class="card-kicker">iPhone pilot</p>
+              <h3>Keep Life Agent on your Home Screen</h3>
+              <p id="install-help">On iPhone, open this secure site in Safari, tap Share, then Add to Home Screen.</p>
+            </div>
+            <button class="secondary-button" id="install-button" type="button" hidden>Install</button>
+          </aside>
 
           <form class="ask-form" id="ask-form">
             <label for="ask-input">Ask Life Agent</label>
             <textarea id="ask-input" rows="3" placeholder="Try “What should I follow up today?”"></textarea>
             <div class="form-footer">
-              <span class="helper-text">Demo replies use synthetic information.</span>
+              <div class="ask-tools">
+                <button class="voice-button" id="voice-button" type="button" hidden aria-label="Use voice input">Voice</button>
+                <span class="helper-text" id="voice-status">Mailbox answers must be grounded in retrieved evidence.</span>
+              </div>
               <button class="primary-button" type="submit">Ask <span aria-hidden="true">↗</span></button>
             </div>
           </form>
@@ -45,8 +58,8 @@
           <div class="assistant-response" id="ask-response" role="status" hidden>
             <div class="response-mark" aria-hidden="true">✦</div>
             <div>
-              <p class="card-kicker">Life Agent · demo</p>
-              <p id="response-text">I can help you review messages and follow-ups once an account is connected securely.</p>
+              <p class="card-kicker">Life Agent · pilot shell</p>
+              <p id="response-text">A secure server connection is required before mailbox evidence can be retrieved.</p>
             </div>
           </div>
 
@@ -59,7 +72,7 @@
           <div class="quick-prompts" aria-label="Quick questions">
             <button type="button" data-quick-prompt="What should I follow up today?">What should I follow up today?</button>
             <button type="button" data-quick-prompt="Show me anything important.">Show me anything important.</button>
-            <button type="button" data-quick-prompt="Which accounts are connected?">Which accounts are connected?</button>
+            <button type="button" data-quick-prompt="Who am I waiting on?">Who am I waiting on?</button>
           </div>
         </section>
 
@@ -71,22 +84,22 @@
             </div>
             <span class="count-badge">2</span>
           </div>
-          <p class="context-note">These are synthetic examples. Life Agent will explain why something is important when mail is connected.</p>
+          <p class="context-note">Important Mail is evidence-led. Security wording is a review signal, not a definitive fraud verdict.</p>
           <article class="mail-card">
             <div class="mail-card__icon mail-card__icon--amber" aria-hidden="true">!</div>
             <div class="mail-card__body">
-              <div class="mail-card__topline"><span>Demo sender</span><span>Today</span></div>
+              <div class="mail-card__topline"><span>Pilot example</span><span>Today</span></div>
               <h3>Appointment confirmation needs a reply</h3>
-              <p>Reason: it contains a date and a requested response.</p>
+              <p>Reason: a date and requested response were detected.</p>
               <span class="signal-tag">Needs review</span>
             </div>
           </article>
           <article class="mail-card">
             <div class="mail-card__icon mail-card__icon--blue" aria-hidden="true">$</div>
             <div class="mail-card__body">
-              <div class="mail-card__topline"><span>Demo sender</span><span>Yesterday</span></div>
-              <h3>Invoice amount mentioned</h3>
-              <p>Reason: an amount was detected in the synthetic message.</p>
+              <div class="mail-card__topline"><span>Pilot example</span><span>Yesterday</span></div>
+              <h3>Amount mentioned</h3>
+              <p>Reason: a monetary amount was detected in retrieved evidence.</p>
               <span class="signal-tag signal-tag--blue">Amount found</span>
             </div>
           </article>
@@ -98,20 +111,20 @@
               <p class="card-kicker">Account centre</p>
               <h2 id="mail-heading">Mail</h2>
             </div>
-            <span class="status-pill">Read-only shell</span>
+            <span class="status-pill">Gmail pilot</span>
           </div>
           <div class="notice-card">
-            <span class="notice-card__icon" aria-hidden="true">i</span>
+            <span class="notice-card__icon" aria-hidden="true">✓</span>
             <div>
-              <h3>No provider accounts connected</h3>
-              <p>Provider data is unavailable in this shell. Connections will be handled by the secure server-side layer.</p>
+              <h3>Gmail is the active pilot provider</h3>
+              <p>Live credentials stay on the secure server. This browser shell never stores provider OAuth tokens.</p>
             </div>
           </div>
           <div class="provider-list" aria-label="Provider availability">
-            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Google mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
-            <div class="provider-row"><span class="provider-logo provider-logo--outlook">O</span><div><strong>Outlook / Microsoft 365</strong><small>Microsoft mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
-            <div class="provider-row"><span class="provider-logo provider-logo--yahoo">Y!</span><div><strong>Yahoo</strong><small>Yahoo mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
-            <div class="provider-row"><span class="provider-logo provider-logo--generic">@</span><div><strong>Generic IMAP / SMTP</strong><small>Compatible mail account</small></div><span class="availability availability--muted">Unavailable</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Current pilot provider</small></div><span class="availability availability--ready">Pilot ready</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--outlook">O</span><div><strong>Outlook / Microsoft 365</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--yahoo">Y!</span><div><strong>Yahoo</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--generic">@</span><div><strong>Generic IMAP / SMTP</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
           </div>
         </section>
 
@@ -121,12 +134,39 @@
               <p class="card-kicker">Keep moving</p>
               <h2 id="reminders-heading">Reminders</h2>
             </div>
-            <button class="icon-button" type="button" aria-label="Add reminder">+</button>
+            <span class="count-badge" id="reminder-count">0</span>
           </div>
-          <div class="empty-state">
+
+          <form class="inline-form" id="reminder-form">
+            <label>
+              <span>Reminder</span>
+              <input id="reminder-title" name="title" maxlength="160" required placeholder="Call back about the quote">
+            </label>
+            <div class="form-grid">
+              <label>
+                <span>Status</span>
+                <select id="reminder-state" name="state">
+                  <option value="open">To do</option>
+                  <option value="waiting">Waiting on</option>
+                </select>
+              </label>
+              <label>
+                <span>Due</span>
+                <input id="reminder-due" name="due" type="date">
+              </label>
+            </div>
+            <button class="primary-button" type="submit">Add reminder</button>
+          </form>
+
+          <div class="summary-strip" aria-label="Reminder summary">
+            <span><strong id="open-count">0</strong> open</span>
+            <span><strong id="waiting-count">0</strong> waiting on</span>
+          </div>
+          <div class="record-list" id="reminder-list" aria-live="polite"></div>
+          <div class="empty-state compact-empty" id="reminder-empty">
             <div class="empty-state__icon" aria-hidden="true">✓</div>
             <h3>No reminders yet</h3>
-            <p>When a follow-up is found in a connected mailbox, it can appear here for your review.</p>
+            <p>Add a follow-up here. Only your reminder data is stored locally in this PWA.</p>
           </div>
         </section>
 
@@ -136,12 +176,26 @@
               <p class="card-kicker">Useful context</p>
               <h2 id="people-heading">People</h2>
             </div>
-            <button class="icon-button" type="button" aria-label="Add person">+</button>
+            <span class="count-badge" id="people-count">0</span>
           </div>
-          <div class="empty-state">
+
+          <form class="inline-form" id="person-form">
+            <label>
+              <span>Name</span>
+              <input id="person-name" name="name" maxlength="100" required placeholder="Alex">
+            </label>
+            <label>
+              <span>Context</span>
+              <input id="person-context" name="context" maxlength="220" placeholder="Waiting for their reply about…">
+            </label>
+            <button class="primary-button" type="submit">Add person</button>
+          </form>
+
+          <div class="record-list" id="people-list" aria-live="polite"></div>
+          <div class="empty-state compact-empty" id="people-empty">
             <div class="empty-state__icon empty-state__icon--purple" aria-hidden="true">◌</div>
-            <h3>Your people list is ready when you are</h3>
-            <p>Life Agent will keep useful contact context separate from your mailbox and under your control.</p>
+            <h3>No people saved yet</h3>
+            <p>People context is kept separate from mailbox data and stored only on this device.</p>
           </div>
         </section>
       </main>

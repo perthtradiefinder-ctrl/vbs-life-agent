@@ -13,6 +13,7 @@
     "provider:test": "node scripts/provider-test.mjs",
     "grounding:test": "node scripts/grounding-test.mjs",
     "approval:test": "node scripts/approval-test.mjs",
+    "pilot:check": "node scripts/pilot-check.mjs",
     "live:gmail": "node scripts/live-gmail.mjs",
     "live:outlook": "node scripts/live-outlook.mjs",
     "live:imap": "node scripts/live-imap.mjs",

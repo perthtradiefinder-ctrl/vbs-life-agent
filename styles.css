@@ -635,3 +635,184 @@ p {
     transform: translateY(1px);
   }
 }
+
+
+.install-card,
+.inline-form,
+.summary-strip,
+.record-card {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.install-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.install-card h3 {
+  margin: 4px 0 5px;
+}
+
+.install-card p:last-child {
+  margin-bottom: 0;
+  font-size: 0.8rem;
+}
+
+.secondary-button,
+.voice-button,
+.record-action {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: #fff;
+  font-weight: 800;
+}
+
+.secondary-button {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+}
+
+.ask-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.voice-button {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 7px 10px;
+  font-size: 0.7rem;
+}
+
+.inline-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 16px;
+}
+
+.inline-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.inline-form label > span {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.inline-form input,
+.inline-form select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 11px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.summary-strip {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.summary-strip span + span::before {
+  margin-right: 10px;
+  color: var(--line);
+  content: "•";
+}
+
+.record-list {
+  display: grid;
+  gap: 10px;
+}
+
+.record-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+
+.record-card__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.record-card h3 {
+  margin-bottom: 4px;
+}
+
+.record-meta {
+  margin-bottom: 0;
+  font-size: 0.76rem;
+}
+
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px;
+}
+
+.record-action {
+  border-radius: 999px;
+  padding: 7px 9px;
+  font-size: 0.68rem;
+}
+
+.compact-empty {
+  margin-top: 10px;
+  padding-top: 30px;
+  padding-bottom: 30px;
+}
+
+.availability--ready {
+  padding: 6px 8px;
+  color: var(--green);
+  background: #e8f2ec;
+}
+
+@media (max-width: 520px) {
+  .install-card {
+    align-items: flex-start;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .record-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .record-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

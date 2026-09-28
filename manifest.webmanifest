@@ -1,10 +1,33 @@
 {
+  "id": "/",
   "name": "VBS Life Agent",
   "short_name": "Life Agent",
   "description": "A provider-neutral personal assistant for email and everyday admin.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f7f5f0",
   "theme_color": "#f7f5f0",
-  "lang": "en-AU"
+  "lang": "en-AU",
+  "icons": [
+    {
+      "src": "/icons/life-agent.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ask",
+      "short_name": "Ask",
+      "url": "/#ask"
+    },
+    {
+      "name": "Reminders",
+      "short_name": "Reminders",
+      "url": "/#reminders"
+    }
+  ]
 }
