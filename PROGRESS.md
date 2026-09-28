@@ -6,12 +6,12 @@
 - Commercial readiness: 30% (prior checkpoint; not recalculated in LA-09-01)
 - Portfolio state: Active Sprint
 - Current pilot: one connected Gmail account
-- Repository checkpoint: LA-09-01 approval/send implementation is built and synthetic-tested; the controlled live Gmail send smoke is blocked before request pending human authorization and send-scoped Gmail configuration
+- Repository checkpoint: LA-09-01 approval/send implementation is built and synthetic-tested; one explicitly approved controlled Gmail send attempt failed non-ambiguously because the stored short-lived Gmail token is invalid/expired
 - Current eligible story: none; LA-09-01 is blocked on the live send gate and LA-10-01 is dependency-gated
 - Feature implementation: LA-01-01 through LA-05-02 and LA-08-01 passed; LA-09-01 built but not passed; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: not deployed
 - Production verification: not production-verified
-- Provider live tests: Gmail read/search passed; Gmail outbound has not been sent; Outlook and IMAP/Yahoo remain deferred
+- Provider live tests: Gmail read/search previously passed; one approved Gmail outbound attempt failed and no successful send is claimed; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-09-01 evidence
 
@@ -27,11 +27,15 @@
 - Existing Gmail read-only behavior remains compatible; the send scope is added only when outbound capability is deliberately enabled.
 - GitHub Actions run 36494222530: `npm test` passed.
 - GitHub Actions run 36494222530: explicit `npm run approval:test` passed.
-- GitHub Actions run 36494222530: exact `npm run live:send-smoke` executed and stopped before any Gmail request because a send-scoped `GMAIL_LIVE_ACCESS_TOKEN` and `GMAIL_SEND_TO` were absent.
+- GitHub Actions run 36494222530: exact `npm run live:send-smoke` initially stopped before request because live-send configuration was absent.
+- The owner then explicitly approved one exact controlled send to the confirmed recipient and permitted use of `gmail.send`.
+- GitHub Actions run 36494821901: the approved send passed the content/approval gate and reached the provider path, then failed non-ambiguously with `send_failed_new_approval_required`; no successful send is claimed.
+- GitHub Actions run 36494963174: a read-only OAuth tokeninfo check returned HTTP 400 without printing token details, consistent with the stored short-lived Gmail access token being invalid or expired.
+- The one-time workflow that bound the approved recipient/content hash was removed after the failed attempt so it cannot fire on later commits.
 
 ## Security-invariant check for LA-09-01
 
-- No secrets, tokens, passwords, real recipient addresses or mailbox contents were committed.
+- No secrets, tokens, passwords or mailbox message contents were committed. The approved recipient address was temporarily bound in the one-time workflow used for the controlled test, and that workflow has since been removed.
 - Gmail send capability is not enabled by default; it requires the `gmail.send` scope and a server-side approval authority.
 - Direct provider send without a valid shared approval permit is rejected before network I/O.
 - Approval binds provider account, recipients, subject, body, thread context and content hash.
@@ -42,24 +46,21 @@
 - The controlled live smoke script refuses to send until its exact content hash has been explicitly approved.
 - Outbound remains behind the shared approval service.
 
-## Remaining blocker — human authorization required
+## Remaining blocker — fresh Gmail token and re-approval required
 
-LA-09-01 cannot be marked passed until one controlled Gmail send smoke is authorized and completed.
+LA-09-01 cannot be marked passed until one controlled Gmail send smoke completes successfully.
 
-Required before that request can be made:
+The prior human approval was consumed by a non-ambiguous failed send attempt and will not be reused. Before retry:
 
-1. Explicit permission to add/use the least-privilege `gmail.send` scope for the dedicated Gmail test account.
-2. Confirmation of the exact recipient email address for the controlled smoke message.
-3. Exact-content approval for:
-   - Subject: **VBS Life Agent controlled send smoke**
-   - Body: **This is a controlled VBS Life Agent send-smoke message. It was sent only after exact-content human approval.**
-4. A short-lived server-side Gmail access token that includes `gmail.send`.
+1. Generate a fresh short-lived Gmail access token for the dedicated test account that includes `gmail.send` (and the required read scope used by the adapter).
+2. Replace the GitHub Actions secret `GMAIL_LIVE_ACCESS_TOKEN` with that fresh token. Do not paste the token into chat or commit it.
+3. Re-confirm the same recipient and exact subject/body so a new single-use approval can be issued.
 
-No live outbound request has been made.
+No successful outbound email is claimed.
 
-## Next action after authorization
+## Next action after token update and re-approval
 
-Run `npm run live:send-smoke` with the confirmed recipient, send-scoped token and exact approval hash. If it passes, mark LA-09-01 passed and advance to LA-10-01.
+Run a fresh exact-content `npm run live:send-smoke`. If it passes, mark LA-09-01 passed and advance to LA-10-01.
 
 ## Change log
 
@@ -72,4 +73,5 @@ Run `npm run live:send-smoke` with the confirmed recipient, send-scoped token an
 | 2026-09-28 | Passed LA-05-01 Gmail read/search live smoke gate | `npm run live:gmail` and `npm test` passed |
 | 2026-09-29 | Consolidated current pilot to one Gmail account | LA-05-02; provider-neutral expansion paths retained |
 | 2026-09-29 | Built and passed LA-08-01 grounded mail intelligence and chat | CI grounding tests passed |
-| 2026-09-29 | Built LA-09-01 approval/send boundary | `npm test` and `npm run approval:test` passed; live send smoke stopped before request pending explicit authorization |
+| 2026-09-29 | Built LA-09-01 approval/send boundary | `npm test` and `npm run approval:test` passed |
+| 2026-09-29 | Attempted approved LA-09 Gmail send smoke | Exact approval gate passed; provider attempt failed non-ambiguously; tokeninfo returned HTTP 400; no successful send claimed |
