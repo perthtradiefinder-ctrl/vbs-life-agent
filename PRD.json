@@ -184,7 +184,7 @@
       "id": "LA-08-01",
       "section": "LA-08",
       "title": "Implement grounded mail intelligence and chat",
-      "passes": false,
+      "passes": true,
       "blocked": false,
       "dependencies": [
         "LA-05-01",
@@ -193,7 +193,15 @@
       "verification": [
         "npm test",
         "npm run grounding:test"
-      ]
+      ],
+      "acceptance": [
+        "Grounded mail answers retrieve a bounded set of provider results and return explicit message evidence references",
+        "Important Mail uses deterministic, reviewable signals for actions, dates, amounts, unread state and cautious security-review indicators",
+        "Explain extracts a bounded summary, actions, dates, amounts and suspicious-email indicators without claiming a definitive fraud verdict",
+        "The intelligence layer is provider-neutral and operates through EmailProvider; Gmail compatibility is covered without provider-specific branching in the intelligence layer",
+        "No draft or send operation is available to the intelligence layer, attachment content is not retrieved, and insufficient evidence produces an explicit uncertain answer"
+      ],
+      "evidence": "Built in the repository on a dedicated LA-08 story branch and CI-tested. `npm test` passed and explicitly invoked `npm run grounding:test`; the grounding suite passed bounded retrieval, evidence-carrying answers, important-mail classification, action/date/amount extraction, cautious suspicious-email indicators, insufficient-evidence handling, and compatibility with the Gmail adapter without draft/send access. Secret scan, security boundary and provider contract tests also passed. Not deployed or production-verified."
     },
     {
       "id": "LA-09-01",

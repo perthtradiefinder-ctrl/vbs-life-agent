@@ -11,10 +11,11 @@
     "shell:test": "node scripts/shell-contract.mjs",
     "security:test": "node scripts/security-test.mjs",
     "provider:test": "node scripts/provider-test.mjs",
+    "grounding:test": "node scripts/grounding-test.mjs",
     "live:gmail": "node scripts/live-gmail.mjs",
     "live:outlook": "node scripts/live-outlook.mjs",
     "live:imap": "node scripts/live-imap.mjs",
-    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test",
+    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test",
     "build": "npm test"
   }
 }
