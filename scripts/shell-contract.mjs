@@ -18,8 +18,9 @@ for (const marker of [
   'data-view-panel="mail"',
   'data-view-panel="reminders"',
   'data-view-panel="people"',
-  'No provider accounts connected',
-  'Unavailable'
+  'Gmail is the active pilot provider',
+  'Pilot ready',
+  'Deferred'
 ]) {
   if (!html.includes(marker)) throw new Error(`Shell acceptance marker missing: ${marker}`);
 }
