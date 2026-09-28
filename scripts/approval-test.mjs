@@ -151,7 +151,7 @@ async function testEditInvalidation() {
   assert.equal(service.getApproval(review.id).state, 'EDITED');
   await expectApprovalError(
     () => service.send({ approvalId: review.id }),
-    'send_requires_reconciliation_or_new_approval'
+    'content_changed'
   );
 
   const replacement = service.requestReview({ draftId: draft.id });
