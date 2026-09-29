@@ -1,9 +1,11 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { GmailOAuthFlow } from '../../src/server/gmail-oauth-flow.mjs';
 import { createComposioClient } from '../../src/server/composio/client.mjs';
 import { ComposioConnectFlow } from '../../src/server/composio-connect-flow.mjs';
 import { createPilotProvider, handlePilotRequest } from '../../src/server/pilot-runtime.mjs';
+import { PilotReplyWorkflow } from '../../src/server/reply-workflow.mjs';
+import { ApprovalAuthority } from '../../src/approval/authority.mjs';
 import { AsyncCredentialVault } from '../../src/server/security/credential-vault.mjs';
 import { loadServerSecurityConfig } from '../../src/server/security/config.mjs';
 import { AsyncSessionStore } from '../../src/server/security/session-store.mjs';
@@ -15,6 +17,7 @@ type Services = {
   bootstrapRefreshToken: string;
   composioClient: ReturnType<typeof createComposioClient> | null;
   composioSessionProvider: (() => Promise<string>) | null;
+  approvalAuthority: ApprovalAuthority;
 };
 
 let services: Services | null = null;
@@ -72,6 +75,11 @@ function getServices(env: ReturnType<typeof readEnv>) {
       secret: security.sessionSecret,
       store: blobJsonStore('vbs-life-agent-sessions')
     });
+    const approvalAuthority = new ApprovalAuthority({
+      secret: createHash('sha256')
+        .update('vbs-life-agent:approval\u0000' + security.sessionSecret, 'utf8')
+        .digest()
+    });
     let oauth: GmailOAuthFlow | null = null;
     if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_OAUTH_REDIRECT_URI) {
       oauth = new GmailOAuthFlow({
@@ -125,7 +133,8 @@ function getServices(env: ReturnType<typeof readEnv>) {
       sessionStore,
       bootstrapRefreshToken: env.GMAIL_REFRESH_TOKEN,
       composioClient,
-      composioSessionProvider
+      composioSessionProvider,
+      approvalAuthority
     };
     configuredServicesKey = nextKey;
     return services;
@@ -364,23 +373,43 @@ export default async (request: Request) => {
       ? (candidate: Request) => configured.oauth!.authenticate(candidate)
       : null;
 
+  if (useComposio && configured.composioClient && configured.composioSessionProvider) {
+    const provider = createPilotProvider({
+      env: { GMAIL_TEST_ACCOUNT_LABEL: env.GMAIL_TEST_ACCOUNT_LABEL },
+      composioClient: configured.composioClient,
+      composioSessionProvider: configured.composioSessionProvider,
+      approvalAuthority: configured.approvalAuthority,
+      fetchImpl: fetch
+    });
+    const replyWorkflow = provider
+      ? new PilotReplyWorkflow({
+          provider,
+          approvalAuthority: configured.approvalAuthority,
+          store: blobJsonStore('vbs-life-agent-replies')
+        })
+      : null;
+
+    return handlePilotRequest(request, {
+      env,
+      fetchImpl: fetch,
+      authenticate,
+      oauth: configured.oauth,
+      connectionFlow: configured.connectionFlow,
+      providerMode: 'composio_session',
+      provider,
+      replyWorkflow
+    });
+  }
+
   return handlePilotRequest(request, {
     env,
     fetchImpl: fetch,
     authenticate,
     oauth: configured.oauth,
     connectionFlow: configured.connectionFlow,
-    providerMode: useComposio ? 'composio_session' : 'sealed_refresh_token',
+    providerMode: 'sealed_refresh_token',
     getProvider: async () => {
-      if (configured.composioClient && configured.composioSessionProvider) {
-        return createPilotProvider({
-          env: { GMAIL_TEST_ACCOUNT_LABEL: env.GMAIL_TEST_ACCOUNT_LABEL },
-          composioClient: configured.composioClient,
-          composioSessionProvider: configured.composioSessionProvider,
-          fetchImpl: fetch
-        });
-      }
-
+      if (!configured.oauth) return null;
       const credential = await configured.oauth.readProviderCredential();
       if (!credential?.refreshToken) return null;
       return createPilotProvider({
