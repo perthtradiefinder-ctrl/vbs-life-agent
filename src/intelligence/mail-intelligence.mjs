@@ -324,12 +324,13 @@ export class MailIntelligence {
   async answer({ accountId, question, retrievalQuery, limit = MAX_CHAT_EVIDENCE } = {}) {
     requiredText(accountId, 'Account ID', 96);
     const asked = requiredText(question, 'Question', 500);
+    const requestedLimit = boundedStoryLimit(limit, MAX_CHAT_EVIDENCE);
     const plan = retrievalQuery === undefined
       ? buildRetrievalPlan(asked)
       : {
           intent: 'search',
           query: typeof retrievalQuery === 'string' && retrievalQuery.length <= 500 ? retrievalQuery.trim() : null,
-          limit
+          limit: requestedLimit
         };
     if (plan.query === null) throw new EmailProviderError('invalid_request');
 
@@ -376,7 +377,8 @@ export class MailIntelligence {
         const reason = analysis.importance.reasons[0] || analysis.summary || 'Review recommended.';
         return `${cite(index)} “${subject}” — ${reason}`;
       });
-      answer = `I found ${analyses.length} message${analyses.length === 1 ? '' : 's'} that need attention. ${lines.join(' ')}`;
+      const citations = evidence.map((item) => item.citation).join(', ');
+      answer = `I found ${analyses.length} message${analyses.length === 1 ? '' : 's'} that need attention based on ${citations}. ${lines.join(' ')}`;
     } else if (plan.intent === 'invoice_due') {
       const invoiceMatches = analyses
         .map((analysis, index) => ({ analysis, index }))
