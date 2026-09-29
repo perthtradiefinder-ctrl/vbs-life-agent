@@ -84,8 +84,27 @@ function broadQuestion(question) {
   return /\b(important|follow[ -]?up|waiting|today|matters|need to do|action)\b/i.test(question);
 }
 
-export async function handlePilotRequest(request, { env = {}, fetchImpl = globalThis.fetch, provider: injectedProvider = null, accountId = ACCOUNT_ID } = {}) {
+async function readAuthenticatedSession(request, authenticate) {
+  if (typeof authenticate !== 'function') return null;
   try {
+    const session = await authenticate(request);
+    return session && typeof session.userId === 'string' && session.userId.length > 0 ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function handlePilotRequest(request, {
+  env = {},
+  fetchImpl = globalThis.fetch,
+  provider: injectedProvider = null,
+  accountId = ACCOUNT_ID,
+  authenticate = null
+} = {}) {
+  try {
+    const session = await readAuthenticatedSession(request, authenticate);
+    if (!session) return json({ error: 'authentication_required' }, 401);
+
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
     const provider = injectedProvider || createPilotProvider({ env, fetchImpl });
