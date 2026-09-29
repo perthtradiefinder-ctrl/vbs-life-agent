@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -135,6 +135,30 @@
       "evidence": "Owner-directed scope consolidation: one Gmail account is sufficient for the current pilot. Governing build-control documents were aligned without removing provider-neutral contracts, provider adapters, security boundaries or future provider expansion paths."
     },
     {
+      "id": "LA-05-03",
+      "section": "LA-05",
+      "title": "Complete production Gmail OAuth connection flow",
+      "passes": false,
+      "blocked": false,
+      "dependencies": [
+        "LA-05-01",
+        "LA-05-02"
+      ],
+      "verification": [
+        "npm test",
+        "npm run pilot:check"
+      ],
+      "acceptance": [
+        "The Mail screen exposes an explicit Connect Gmail action when Gmail is not connected",
+        "OAuth starts on the server with validated state and PKCE and redirects only to the configured Google consent flow",
+        "The callback validates state, exchanges the authorization code server-side and never exposes tokens to the browser",
+        "The Gmail refresh token is stored only in the existing sealed server-side credential boundary and is bound to the pilot account",
+        "After connection, /api/pilot/status reports connected and Mail, Important and Ask retrieve bounded live Gmail evidence",
+        "Disconnect or re-authorisation can invalidate the stored provider credential without deleting unrelated local reminders or people data"
+      ],
+      "evidence": "Current main at commit 509f95905cdf0bdf2763899d6b66a92d2e092528 contains Gmail OAuth helper primitives in src/email/gmail/oauth.mjs, but the product connection journey is not wired: index.html and src/main.js contain no Connect Gmail action, and src/server/pilot-runtime.mjs exposes status, mail, important, ask and explain routes only. Airtable's current Gmail integration record states GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and a secret production GMAIL_REFRESH_TOKEN are configured in the existing Netlify project, but owner UAT has not verified a working product-level Gmail connection or live mailbox retrieval. LA-05-03 is therefore the current implementation story."
+    },
+    {
       "id": "LA-06-01",
       "section": "LA-06",
       "title": "Add Outlook Graph read/search adapter",
@@ -235,7 +259,8 @@
       "passes": false,
       "blocked": true,
       "dependencies": [
-        "LA-09-01"
+        "LA-09-01",
+        "LA-05-03"
       ],
       "verification": [
         "npm test",
@@ -252,14 +277,14 @@
         "A reconciliation/rollback runbook exists for ambiguous sends, non-ambiguous failures, outbound disablement and PWA reset",
         "The final iPhone pilot must be deployed over HTTPS and manually pass the functional Ask/Mail plus navigation/reminders/people critical path before LA-10 is marked passed"
       ],
-      "evidence": "Initial production iPhone UAT failed: the owner confirmed that screen navigation worked but the deployed application was otherwise a static shell; no pass is claimed from that UAT. LA-10 was reopened and corrected on main commit `bab305a5b073a5bfc4ef41625911fe24298d60ab`. The fix adds a same-origin Netlify server function layer over the existing provider-neutral Gmail/MailIntelligence core for Status, Ask, Important, Mail and Explain; robust IndexedDB save/delete flows with visible feedback for Reminders and People; a network-first service worker that never caches `/api/`; and a restricted `dist` static publish so server source is not published as site assets. GitHub Actions run 36504129196 passed `npm test`, including security, provider, grounding, approval, pilot API and pilot checks. Netlify build at 09:23 local time failed before build because `netlify.toml` contained literal `\\n` characters and was invalid TOML. The file was corrected on main commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278` to use real line breaks. GitHub Actions run 36507820978 passed `npm test` on that corrected commit. Corrected production deploy `6abb146f000fbef8c04aa917` is `ready` on `https://vbs-life-agent.netlify.app`, branch `main`, commit `4a5265eff835e3d7aff9f402f3a5516a6e7956cd`. Netlify reports one deployed server function named `pilot` for `/api/pilot/*` and its deployment secret scan found no matches. On 2026-09-29, Netlify configuration was re-audited: `GOOGLE_CLIENT_ID` and secret `GOOGLE_CLIENT_SECRET` are configured, but neither `GMAIL_REFRESH_TOKEN` nor the temporary `GMAIL_LIVE_ACCESS_TOKEN` fallback is present. The production `/api/pilot/status` endpoint therefore correctly returns `setup_required` without exposing credentials. The runtime continuation fixes the configured-provider account identifier, adds a no-network regression assertion, and documents `GMAIL_REFRESH_TOKEN`; `npm test`, `npm run pilot:check` and `npm run build` pass. LA-10 remains blocked on adding one server-side Gmail token, redeploying this correction and repeating iPhone functional UAT."
+      "evidence": "Initial production iPhone UAT failed: navigation worked but the deployed experience remained shell-like and Gmail could not be connected from the product. The functional PWA/server correction, Netlify TOML repair and configured-provider account-ID fix are committed on main through 509f95905cdf0bdf2763899d6b66a92d2e092528. The current portfolio deployment record reports Netlify production at the same commit, so source/deploy parity is no longer the active blocker. Source inspection shows the remaining dependency is LA-05-03: Gmail OAuth primitives exist, but there is no Connect Gmail UI, no server OAuth start/state/PKCE route, no callback/code-exchange/token-storage journey, and no owner-verified live mailbox connection from the product. LA-10 remains blocked until LA-05-03 passes and the final iPhone critical-path UAT is repeated."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "active",
-    "note": "Outlook, Yahoo and generic IMAP/SMTP remain provider-neutral expansion paths but are deferred until owner setup is available."
+    "status": "blocked_on_connection_flow",
+    "note": "Gmail remains the only required provider for the current pilot. Production account connection must be completed through LA-05-03 before final LA-10 iPhone UAT. Outlook, Yahoo and generic IMAP/SMTP remain deferred."
   },
   "deferred_providers": [
     "outlook",
