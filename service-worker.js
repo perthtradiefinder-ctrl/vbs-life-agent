@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vbs-life-agent-shell-v6';
+const CACHE_NAME = 'vbs-life-agent-shell-v7';
 const APP_SHELL = ['/', '/index.html', '/styles.css', '/src/main.js', '/manifest.webmanifest', '/icons/life-agent.svg'];
 
 self.addEventListener('install', (event) => {
