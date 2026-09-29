@@ -243,14 +243,16 @@
       ],
       "acceptance": [
         "Installable PWA shell includes manifest, service worker, Home Screen guidance and offline shell caching",
-        "Reminders persist locally on-device using IndexedDB and support explicit waiting-on state tracking",
-        "People context persists locally on-device and remains separate from mailbox/provider data",
+        "Ask, Important, Mail and Explain call the existing provider-neutral Gmail intelligence core through a same-origin server API; no provider credential is exposed to the browser",
+        "Reminders persist locally on-device using IndexedDB, provide visible save/error feedback and support explicit waiting-on state tracking",
+        "People context persists locally on-device, provides visible save/error feedback and remains separate from mailbox/provider data",
         "Voice input is optional and feature-detected; unsupported browsers fall back to typing",
-        "The client represents Gmail as the active pilot provider without storing provider credentials or OAuth tokens",
+        "The client reports the real Gmail server connection state instead of presenting static pilot examples as live data",
+        "The Netlify production publish directory exposes only built public PWA assets while server modules remain outside the static publish directory",
         "A reconciliation/rollback runbook exists for ambiguous sends, non-ambiguous failures, outbound disablement and PWA reset",
-        "The final iPhone pilot must be deployed over HTTPS and manually pass Add to Home Screen plus the critical navigation/reminders/people flow before LA-10 is marked passed"
+        "The final iPhone pilot must be deployed over HTTPS and manually pass the functional Ask/Mail plus navigation/reminders/people critical path before LA-10 is marked passed"
       ],
-      "evidence": "Built and automated-tested. GitHub Actions run 36500348888 passed `npm test`, including `npm run pilot:check`. Netlify project `vbs-life-agent` exists in the authoritative VerticalBusinessSolutions team with site ID `55d73872-b541-44eb-bdb9-45176235ab7d`. Production deploy `6abb031eaf0cce553816388b` is `ready`, published over HTTPS at `https://vbs-life-agent.netlify.app`, branch `main`, commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`. No production iPhone UAT is claimed yet. LA-10 remains blocked only on manual Add-to-Home-Screen/critical-path verification."
+      "evidence": "Initial production iPhone UAT failed: the owner confirmed that screen navigation worked but the deployed application was otherwise a static shell; no pass is claimed from that UAT. LA-10 was reopened and corrected on main commit `bab305a5b073a5bfc4ef41625911fe24298d60ab`. The fix adds a same-origin Netlify server function layer over the existing provider-neutral Gmail/MailIntelligence core for Status, Ask, Important, Mail and Explain; robust IndexedDB save/delete flows with visible feedback for Reminders and People; a network-first service worker that never caches `/api/`; and a restricted `dist` static publish so server source is not published as site assets. GitHub Actions run 36504129196 passed `npm test`, including security, provider, grounding, approval, pilot API and pilot checks. Netlify production still serves the earlier deploy `6abb031eaf0cce553816388b` from commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`; the corrected commit is not yet deployed. LA-10 remains blocked on deploying the corrected main commit, configuring server-side Gmail read credentials in Netlify, and repeating iPhone UAT."
     }
   ],
   "current_pilot": {
