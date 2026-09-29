@@ -43,6 +43,47 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function sealCredentials({ key, accountId, provider, credentials }) {
+  const boundedAccountId = assertIdentifier(accountId, 'Account ID');
+  const boundedProvider = assertIdentifier(provider, 'Provider type');
+  if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) {
+    throw new TypeError('Credentials must be a server-side object');
+  }
+  const plaintext = Buffer.from(JSON.stringify(credentials), 'utf8');
+  const nonce = randomBytes(NONCE_BYTES);
+  const cipher = createCipheriv(ALGORITHM, key, nonce);
+  cipher.setAAD(associatedData(boundedAccountId, boundedProvider));
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return {
+    v: ENVELOPE_VERSION,
+    alg: ALGORITHM,
+    accountId: boundedAccountId,
+    provider: boundedProvider,
+    nonce: nonce.toString('base64url'),
+    ciphertext: ciphertext.toString('base64url'),
+    tag: cipher.getAuthTag().toString('base64url')
+  };
+}
+
+function openCredentials({ key, accountId, provider, envelope }) {
+  const boundedAccountId = assertIdentifier(accountId, 'Account ID');
+  const boundedProvider = assertIdentifier(provider, 'Provider type');
+  if (!envelope || envelope.provider !== boundedProvider) throw new Error('Sealed credentials not available for this account');
+  assertEnvelope(envelope);
+  try {
+    const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(envelope.nonce, 'base64url'));
+    decipher.setAAD(associatedData(boundedAccountId, boundedProvider));
+    decipher.setAuthTag(Buffer.from(envelope.tag, 'base64url'));
+    const plaintext = Buffer.concat([
+      decipher.update(Buffer.from(envelope.ciphertext, 'base64url')),
+      decipher.final()
+    ]);
+    return JSON.parse(plaintext.toString('utf8'));
+  } catch {
+    throw new Error('Unable to open sealed credentials');
+  }
+}
+
 export class MemorySealedCredentialStore {
   #records = new Map();
 
@@ -147,47 +188,14 @@ export class CredentialVault {
   }
 
   save({ accountId, provider, credentials } = {}) {
-    const boundedAccountId = assertIdentifier(accountId, 'Account ID');
-    const boundedProvider = assertIdentifier(provider, 'Provider type');
-    if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) {
-      throw new TypeError('Credentials must be a server-side object');
-    }
-    const plaintext = Buffer.from(JSON.stringify(credentials), 'utf8');
-    const nonce = randomBytes(NONCE_BYTES);
-    const cipher = createCipheriv(ALGORITHM, this.#key, nonce);
-    cipher.setAAD(associatedData(boundedAccountId, boundedProvider));
-    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
-    const envelope = {
-      v: ENVELOPE_VERSION,
-      alg: ALGORITHM,
-      accountId: boundedAccountId,
-      provider: boundedProvider,
-      nonce: nonce.toString('base64url'),
-      ciphertext: ciphertext.toString('base64url'),
-      tag: cipher.getAuthTag().toString('base64url')
-    };
-    this.#store.put(boundedAccountId, envelope);
-    return Object.freeze({ accountId: boundedAccountId, provider: boundedProvider, version: ENVELOPE_VERSION });
+    const envelope = sealCredentials({ key: this.#key, accountId, provider, credentials });
+    this.#store.put(envelope.accountId, envelope);
+    return Object.freeze({ accountId: envelope.accountId, provider: envelope.provider, version: ENVELOPE_VERSION });
   }
 
   read({ accountId, provider } = {}) {
     const boundedAccountId = assertIdentifier(accountId, 'Account ID');
-    const boundedProvider = assertIdentifier(provider, 'Provider type');
-    const envelope = this.#store.get(boundedAccountId);
-    if (!envelope || envelope.provider !== boundedProvider) throw new Error('Sealed credentials not available for this account');
-    assertEnvelope(envelope);
-    try {
-      const decipher = createDecipheriv(ALGORITHM, this.#key, Buffer.from(envelope.nonce, 'base64url'));
-      decipher.setAAD(associatedData(boundedAccountId, boundedProvider));
-      decipher.setAuthTag(Buffer.from(envelope.tag, 'base64url'));
-      const plaintext = Buffer.concat([
-        decipher.update(Buffer.from(envelope.ciphertext, 'base64url')),
-        decipher.final()
-      ]);
-      return JSON.parse(plaintext.toString('utf8'));
-    } catch {
-      throw new Error('Unable to open sealed credentials');
-    }
+    return openCredentials({ key: this.#key, accountId: boundedAccountId, provider, envelope: this.#store.get(boundedAccountId) });
   }
 
   delete({ accountId } = {}) {
@@ -196,5 +204,38 @@ export class CredentialVault {
 
   getSealedRecord(accountId) {
     return this.#store.get(accountId);
+  }
+}
+
+export class AsyncCredentialVault {
+  #key;
+  #store;
+
+  constructor({ key, store } = {}) {
+    this.#key = assertKey(key);
+    if (!store || typeof store.put !== 'function' || typeof store.get !== 'function' || typeof store.delete !== 'function') {
+      throw new TypeError('Async credential store must implement put, get and delete');
+    }
+    this.#store = store;
+  }
+
+  async save({ accountId, provider, credentials } = {}) {
+    const envelope = sealCredentials({ key: this.#key, accountId, provider, credentials });
+    await this.#store.put(envelope.accountId, envelope);
+    return Object.freeze({ accountId: envelope.accountId, provider: envelope.provider, version: ENVELOPE_VERSION });
+  }
+
+  async read({ accountId, provider } = {}) {
+    const boundedAccountId = assertIdentifier(accountId, 'Account ID');
+    const envelope = await this.#store.get(boundedAccountId);
+    return openCredentials({ key: this.#key, accountId: boundedAccountId, provider, envelope });
+  }
+
+  async delete({ accountId } = {}) {
+    return this.#store.delete(assertIdentifier(accountId, 'Account ID'));
+  }
+
+  async getSealedRecord(accountId) {
+    return this.#store.get(assertIdentifier(accountId, 'Account ID'));
   }
 }
