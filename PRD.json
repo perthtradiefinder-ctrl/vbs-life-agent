@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -182,7 +182,7 @@
         "After connection, /api/pilot/status reports connected and Mail, Important and Ask retrieve bounded live Gmail evidence",
         "Disconnect or re-authorisation can invalidate the stored provider credential without deleting unrelated local reminders or people data"
       ],
-      "evidence": "Built and locally verified but not yet passed in production. The Mail screen now exposes Connect Gmail and Disconnect Gmail. The shared pilot API includes server-side OAuth start, callback and disconnect routes; start uses a one-time signed state cookie plus PKCE and redirects only to Google's configured authorization endpoint. The callback consumes the stored state before code exchange, accepts only gmail.readonly, verifies the Gmail profile against the sealed pilot-owner fingerprint, stores the refresh token through the AES-256-GCM AsyncCredentialVault in durable site-scoped storage, and issues an opaque revocable session backed by a durable server-side record. Disconnect deletes the provider credential and revokes the session without touching local reminders or people. npm test, npm run build and the local Netlify Functions bundle passed, including synthetic success, replay, account-mismatch and disconnect coverage. Production deployment, exact Google redirect-URI registration, owner consent and authenticated bounded live retrieval remain required before passes can be set true."
+      "evidence": "Built, merged and deployed but not yet passed because owner consent and authenticated live retrieval remain outstanding. Application commit 58545b74e766f328fd7b21459ee484def0753ba6 and GitHub Actions run 36575995359 passed the full suite. The Mail screen exposes Connect Gmail and Disconnect Gmail. The shared pilot API includes server-side OAuth start, callback and disconnect routes; start uses a one-time signed state cookie plus PKCE and redirects only to Google's configured authorization endpoint. The callback consumes the stored state before code exchange, accepts only gmail.readonly, verifies the Gmail profile against the sealed pilot-owner fingerprint, stores the refresh token through the AES-256-GCM AsyncCredentialVault in durable site-scoped storage, and issues an opaque revocable session backed by a durable server-side record. Disconnect deletes the provider credential and revokes the session without touching local reminders or people. Netlify production deploy 6abbbf6f3c6271160943e2dc is ready with one function and zero secret-scan matches. After the existing Gmail refresh token was bootstrapped into the sealed Blob-backed vault, GMAIL_REFRESH_TOKEN was removed from the deployment environment and the site was redeployed; anonymous status still returned exactly 401 authentication_required and OAuth start still returned a Google 302 using the sealed owner anchor. The exact callback URI, owner consent and authenticated bounded Status, Mail, Important and Ask retrieval must still be verified before passes can be set true."
     },
     {
       "id": "LA-06-01",
