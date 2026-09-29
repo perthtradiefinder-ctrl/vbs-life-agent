@@ -29,12 +29,19 @@ export function createPkceChallenge(verifier) {
   return createHash('sha256').update(required(verifier)).digest('base64url');
 }
 
-export function buildGmailAuthorizationUrl({ clientId, redirectUri, state, scopes = [GMAIL_READONLY_SCOPE], codeChallenge } = {}) {
+export function buildGmailAuthorizationUrl({
+  clientId,
+  redirectUri,
+  state,
+  scopes = [GMAIL_READONLY_SCOPE],
+  codeChallenge,
+  includeGrantedScopes = true
+} = {}) {
   const approvedScopes = validateScopes(scopes);
   const params = new URLSearchParams({
     access_type: 'offline',
     client_id: required(clientId),
-    include_granted_scopes: 'true',
+    include_granted_scopes: includeGrantedScopes ? 'true' : 'false',
     prompt: 'consent',
     redirect_uri: required(redirectUri),
     response_type: 'code',

@@ -18,6 +18,8 @@ const installButton = document.querySelector('#install-button');
 const installHelp = document.querySelector('#install-help');
 const gmailStatus = document.querySelector('#gmail-status');
 const gmailStatusText = document.querySelector('#gmail-status-text');
+const gmailConnect = document.querySelector('#gmail-connect');
+const gmailDisconnect = document.querySelector('#gmail-disconnect');
 const importantList = document.querySelector('#important-list');
 const importantEmpty = document.querySelector('#important-empty');
 const importantCount = document.querySelector('#important-count');
@@ -27,6 +29,8 @@ const mailDetail = document.querySelector('#mail-detail');
 
 let deferredInstallPrompt = null;
 let pilotConnected = false;
+const oauthOutcome = new URLSearchParams(window.location.search).get('gmail');
+if (oauthOutcome) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
 
 function selectView(view) {
   const nextLabel = labels[view] || labels.ask;
@@ -54,6 +58,7 @@ for (const prompt of document.querySelectorAll('[data-quick-prompt]')) {
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, {
     ...options,
+    credentials: 'same-origin',
     headers: { 'content-type': 'application/json', ...(options.headers || {}) }
   });
   const payload = await response.json().catch(() => ({ error: 'invalid_server_response' }));
@@ -66,6 +71,7 @@ async function api(path, options = {}) {
 }
 
 function connectionMessage(code) {
+  if (code === 'authentication_required') return 'Connect Gmail to start the secure private pilot.';
   if (code === 'gmail_read_scope_required') return 'Gmail is connected, but the secure server needs gmail.readonly permission.';
   if (code === 'gmail_authorization_required') return 'The Gmail server credential has expired or needs re-authorisation.';
   if (code === 'gmail_setup_required') return 'Gmail read access still needs to be configured on the secure server.';
@@ -79,6 +85,8 @@ async function loadStatus() {
     gmailStatus.textContent = pilotConnected ? 'Connected' : 'Setup required';
     gmailStatus.className = pilotConnected ? 'availability availability--ready' : 'availability availability--muted';
     gmailStatusText.textContent = status.message;
+    gmailConnect.hidden = pilotConnected;
+    gmailDisconnect.hidden = !pilotConnected;
     if (pilotConnected) {
       loadImportant();
       loadMail();
@@ -87,9 +95,39 @@ async function loadStatus() {
     pilotConnected = false;
     gmailStatus.textContent = 'Unavailable';
     gmailStatus.className = 'availability availability--muted';
-    gmailStatusText.textContent = connectionMessage(error.code);
+    gmailStatusText.textContent = oauthOutcome === 'failed'
+      ? 'Gmail connection was not completed. Try Connect Gmail again.'
+      : connectionMessage(error.code);
+    gmailConnect.hidden = false;
+    gmailDisconnect.hidden = true;
   }
 }
+
+gmailConnect.addEventListener('click', () => {
+  gmailConnect.disabled = true;
+  gmailStatusText.textContent = 'Opening Google’s secure consent screen…';
+  window.location.assign(API_BASE + '/oauth/start');
+});
+
+gmailDisconnect.addEventListener('click', async () => {
+  gmailDisconnect.disabled = true;
+  gmailStatusText.textContent = 'Disconnecting Gmail…';
+  try {
+    await api('/oauth/disconnect', { method: 'POST', body: '{}' });
+    pilotConnected = false;
+    gmailStatus.textContent = 'Disconnected';
+    gmailStatus.className = 'availability availability--muted';
+    gmailStatusText.textContent = 'Gmail is disconnected. Local reminders and people were not changed.';
+    gmailConnect.hidden = false;
+    gmailDisconnect.hidden = true;
+    importantList.replaceChildren();
+    mailList.replaceChildren();
+  } catch (error) {
+    gmailStatusText.textContent = connectionMessage(error.code);
+  } finally {
+    gmailDisconnect.disabled = false;
+  }
+});
 
 document.querySelector('#ask-form').addEventListener('submit', async (event) => {
   event.preventDefault();

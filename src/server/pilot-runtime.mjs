@@ -98,16 +98,35 @@ export async function handlePilotRequest(request, {
   env = {},
   fetchImpl = globalThis.fetch,
   provider: injectedProvider = null,
+  getProvider = null,
   accountId = ACCOUNT_ID,
-  authenticate = null
+  authenticate = null,
+  oauth = null
 } = {}) {
   try {
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
+
+    if (route === 'oauth/start' && request.method === 'GET') {
+      if (!oauth || typeof oauth.start !== 'function') return json({ error: 'oauth_unavailable' }, 503);
+      return oauth.start(request);
+    }
+    if (route === 'oauth/callback' && request.method === 'GET') {
+      if (!oauth || typeof oauth.callback !== 'function') return json({ error: 'oauth_unavailable' }, 503);
+      return oauth.callback(request);
+    }
+
     const session = await readAuthenticatedSession(request, authenticate);
     if (!session) return json({ error: 'authentication_required' }, 401);
 
-    const url = new URL(request.url);
-    const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
-    const provider = injectedProvider || createPilotProvider({ env, fetchImpl });
+    if (route === 'oauth/disconnect' && request.method === 'POST') {
+      if (!oauth || typeof oauth.disconnect !== 'function') return json({ error: 'oauth_unavailable' }, 503);
+      return oauth.disconnect(request, session);
+    }
+
+    const provider = injectedProvider || (typeof getProvider === 'function'
+      ? await getProvider({ env, fetchImpl, session })
+      : createPilotProvider({ env, fetchImpl }));
 
     if (route === 'status' && request.method === 'GET') {
       if (!provider) {
@@ -122,7 +141,7 @@ export async function handlePilotRequest(request, {
       return json({
         provider: 'gmail',
         status: 'connected',
-        credentialMode: injectedProvider ? 'test' : credentialMode(env),
+        credentialMode: injectedProvider ? 'test' : (typeof getProvider === 'function' ? 'sealed_refresh_token' : credentialMode(env)),
         message: 'Gmail read access is available through the secure server.'
       });
     }

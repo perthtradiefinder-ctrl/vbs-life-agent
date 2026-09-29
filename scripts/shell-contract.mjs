@@ -14,6 +14,8 @@ for (const marker of [
   'data-view="reminders"',
   'data-view="people"',
   'id="gmail-status"',
+  'id="gmail-connect"',
+  'id="gmail-disconnect"',
   'id="important-list"',
   'id="mail-list"',
   'id="reminder-status"',

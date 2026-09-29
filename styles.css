@@ -426,6 +426,17 @@ p {
   font-size: 0.82rem;
 }
 
+.provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.provider-actions .primary-button {
+  width: auto;
+}
+
 .provider-list {
   overflow: hidden;
 }

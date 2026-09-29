@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -182,7 +182,7 @@
         "After connection, /api/pilot/status reports connected and Mail, Important and Ask retrieve bounded live Gmail evidence",
         "Disconnect or re-authorisation can invalidate the stored provider credential without deleting unrelated local reminders or people data"
       ],
-      "evidence": "The latest application-code checkpoint is 509f95905cdf0bdf2763899d6b66a92d2e092528. It contains Gmail OAuth helper primitives in src/email/gmail/oauth.mjs, but the product connection journey is not wired: index.html and src/main.js contain no Connect Gmail action, and src/server/pilot-runtime.mjs exposes status, mail, important, ask and explain routes only. Airtable's current Gmail integration record states GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and a secret production GMAIL_REFRESH_TOKEN are configured in the existing Netlify project, but owner UAT has not verified a working product-level Gmail connection or live mailbox retrieval. LA-05-03 is therefore the current implementation story."
+      "evidence": "Built and locally verified but not yet passed in production. The Mail screen now exposes Connect Gmail and Disconnect Gmail. The shared pilot API includes server-side OAuth start, callback and disconnect routes; start uses a one-time signed state cookie plus PKCE and redirects only to Google's configured authorization endpoint. The callback consumes the stored state before code exchange, accepts only gmail.readonly, verifies the Gmail profile against the sealed pilot-owner fingerprint, stores the refresh token through the AES-256-GCM AsyncCredentialVault in durable site-scoped storage, and issues an opaque revocable session backed by a durable server-side record. Disconnect deletes the provider credential and revokes the session without touching local reminders or people. npm test, npm run build and the local Netlify Functions bundle passed, including synthetic success, replay, account-mismatch and disconnect coverage. Production deployment, exact Google redirect-URI registration, owner consent and authenticated bounded live retrieval remain required before passes can be set true."
     },
     {
       "id": "LA-06-01",
@@ -309,8 +309,8 @@
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "blocked_on_connection_flow",
-    "note": "Gmail remains the only required provider for the current pilot. Production account connection must be completed through LA-05-03 before final LA-10 iPhone UAT. Outlook, Yahoo and generic IMAP/SMTP remain deferred."
+    "status": "oauth_built_awaiting_production_consent",
+    "note": "Gmail remains the only required provider for the current pilot. LA-05-03 is built and locally verified, but the production redirect, owner consent and authenticated bounded retrieval must pass before final LA-10 iPhone UAT. Outlook, Yahoo and generic IMAP/SMTP remain deferred."
   },
   "deferred_providers": [
     "outlook",
@@ -318,4 +318,3 @@
     "generic_imap_smtp"
   ]
 }
-
