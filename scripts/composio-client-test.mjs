@@ -66,7 +66,7 @@ assert.deepEqual(JSON.parse(calls[3].options.body), {
     user_id: 'me',
     max_results: 5,
     verbose: false,
-    ids_only: true,
+    ids_only: false,
     include_payload: false,
     include_spam_trash: false,
     query: 'is:unread'
@@ -87,4 +87,4 @@ await assert.rejects(
   /bounded range/
 );
 
-console.log('Composio client contract passed: Gmail is restricted to profile, bounded IDs-only search and selected-message hydration.');
+console.log('Composio client contract passed: Gmail is restricted to profile, bounded metadata search and selected-message hydration.');
