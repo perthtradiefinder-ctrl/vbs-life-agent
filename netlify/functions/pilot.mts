@@ -182,6 +182,18 @@ async function runComposioDiagnostic(configured: Services, env: ReturnType<typeo
         important: importantResponse.status === 200 && Array.isArray(importantBody?.items),
         ask: askResponse.status === 200 && typeof askBody?.grounded === 'boolean'
       },
+      http: {
+        status: statusResponse.status,
+        mail: mailResponse.status,
+        important: importantResponse.status,
+        ask: askResponse.status
+      },
+      errors: {
+        status: typeof statusBody?.error === 'string' ? statusBody.error : null,
+        mail: typeof mailBody?.error === 'string' ? mailBody.error : null,
+        important: typeof importantBody?.error === 'string' ? importantBody.error : null,
+        ask: typeof askBody?.error === 'string' ? askBody.error : null
+      },
       counts: {
         mail: Array.isArray(mailBody?.items) ? mailBody.items.length : 0,
         important: Array.isArray(importantBody?.items) ? importantBody.items.length : 0
