@@ -20,6 +20,8 @@ for (const marker of [
   'id="person-form"',
   'id="people-list"',
   'id="gmail-status"',
+  'id="gmail-connect"',
+  'id="gmail-disconnect"',
   'id="important-list"',
   'id="mail-list"'
 ]) {
@@ -33,6 +35,8 @@ for (const marker of [
   "api('/important'",
   "api('/mail'",
   "api('/explain?messageId='",
+  "window.location.assign(API_BASE + '/oauth/start')",
+  "api('/oauth/disconnect'",
   'SpeechRecognition',
   "navigator.serviceWorker.register('/service-worker.js')"
 ]) {
@@ -43,7 +47,7 @@ for (const forbidden of [/localStorage/i,/sessionStorage/i,/document\.cookie/i,/
   if (forbidden.test(client)) throw new Error(`Pilot client contains prohibited boundary: ${forbidden}`);
 }
 
-if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v2'")) throw new Error('Service worker cache version was not advanced');
+if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v3'")) throw new Error('Service worker cache version was not advanced');
 if (!worker.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache pilot API responses');
 if (manifest.display !== 'standalone') throw new Error('Manifest must use standalone display');
 if (!netlify.includes('publish = "dist"')) throw new Error('Netlify must publish only the built public directory');
