@@ -76,15 +76,15 @@ export function buildRetrievalPlan(question) {
   const lower = asked.toLowerCase();
 
   if (/\b(what|which).*\b(needs?|need)\b.*\b(attention|action)\b|\banything important\b|\bwhat should i follow up\b/i.test(lower)) {
-    return { intent: 'attention', query: 'newer_than:30d', limit: MAX_IMPORTANT_SCAN };
+    return { intent: 'attention', query: '', limit: MAX_IMPORTANT_SCAN };
   }
 
   if (/\bhow much\b.*\b(pay|owe|due)\b|\b(amount|total)\b.*\b(pay|owe|due)\b/i.test(lower)) {
-    return { intent: 'payment_amount', query: 'newer_than:90d {invoice payment pay due}', limit: MAX_CHAT_EVIDENCE };
+    return { intent: 'payment_amount', query: 'pay', limit: MAX_CHAT_EVIDENCE };
   }
 
   if (/\b(invoice|invoices)\b.*\b(due|pay|payment|overdue)\b|\b(due|overdue)\b.*\b(invoice|invoices)\b/i.test(lower)) {
-    return { intent: 'invoice_due', query: 'newer_than:90d {invoice payment pay due}', limit: MAX_CHAT_EVIDENCE };
+    return { intent: 'invoice_due', query: 'invoice', limit: MAX_CHAT_EVIDENCE };
   }
 
   return { intent: 'search', query: buildRetrievalQuery(asked), limit: MAX_CHAT_EVIDENCE };
