@@ -1,0 +1,167 @@
+import { EmailProviderError } from '../email/contracts.mjs';
+import {
+  GmailApiTransport,
+  GmailEmailProvider,
+  GMAIL_READONLY_SCOPE,
+  refreshGmailAccessToken
+} from '../email/gmail/index.mjs';
+import { MailIntelligence } from '../intelligence/index.mjs';
+
+const ACCOUNT_ID = 'account_gmail_pilot';
+
+function json(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store'
+    }
+  });
+}
+
+function safeError(error) {
+  if (error instanceof EmailProviderError) {
+    if (error.category === 'unauthorized') return json({ error: 'gmail_authorization_required' }, 401);
+    if (error.category === 'forbidden') return json({ error: 'gmail_read_scope_required' }, 403);
+    if (error.category === 'rate_limited') return json({ error: 'gmail_rate_limited' }, 429);
+    if (error.category === 'not_found') return json({ error: 'mail_not_found' }, 404);
+    if (error.category === 'invalid_request') return json({ error: 'invalid_request' }, 400);
+    return json({ error: 'gmail_temporarily_unavailable' }, error.retryable ? 503 : 500);
+  }
+  return json({ error: 'pilot_api_error' }, 500);
+}
+
+function credentialMode(env) {
+  const hasRefresh = Boolean(env.GMAIL_REFRESH_TOKEN && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  if (hasRefresh) return 'refresh_token';
+  if (env.GMAIL_LIVE_ACCESS_TOKEN) return 'access_token';
+  return null;
+}
+
+export function createPilotProvider({ env, fetchImpl = globalThis.fetch } = {}) {
+  const mode = credentialMode(env || {});
+  if (!mode) return null;
+
+  const accessTokenProvider = mode === 'refresh_token'
+    ? async () => {
+        const refreshed = await refreshGmailAccessToken({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          refreshToken: env.GMAIL_REFRESH_TOKEN,
+          fetchImpl
+        });
+        return refreshed.accessToken;
+      }
+    : async () => env.GMAIL_LIVE_ACCESS_TOKEN;
+
+  return new GmailEmailProvider({
+    accountId: ACCOUNT_ID,
+    displayLabel: env.GMAIL_TEST_ACCOUNT_LABEL || 'Connected Gmail account',
+    scopes: [GMAIL_READONLY_SCOPE],
+    transport: new GmailApiTransport({ accessTokenProvider, fetchImpl })
+  });
+}
+
+function normalizeMailItem(message) {
+  return {
+    id: message.id,
+    sender: { name: message.sender?.name || '', address: message.sender?.address || '' },
+    subject: message.subject || '(no subject)',
+    timestamp: message.timestamp,
+    readState: message.readState,
+    threadId: message.threadId
+  };
+}
+
+function requireQuestion(value) {
+  if (typeof value !== 'string' || value.trim().length === 0 || value.length > 500) {
+    throw new EmailProviderError('invalid_request');
+  }
+  return value.trim();
+}
+
+function broadQuestion(question) {
+  return /\b(important|follow[ -]?up|waiting|today|matters|need to do|action)\b/i.test(question);
+}
+
+export async function handlePilotRequest(request, { env = {}, fetchImpl = globalThis.fetch, provider: injectedProvider = null } = {}) {
+  try {
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
+    const provider = injectedProvider || createPilotProvider({ env, fetchImpl });
+
+    if (route === 'status' && request.method === 'GET') {
+      if (!provider) {
+        return json({
+          provider: 'gmail',
+          status: 'setup_required',
+          credentialMode: null,
+          message: 'Server-side Gmail read credentials are not configured.'
+        });
+      }
+      await provider.health();
+      return json({
+        provider: 'gmail',
+        status: 'connected',
+        credentialMode: injectedProvider ? 'test' : credentialMode(env),
+        message: 'Gmail read access is available through the secure server.'
+      });
+    }
+
+    if (!provider) {
+      return json({
+        error: 'gmail_setup_required',
+        message: 'Server-side Gmail read credentials are not configured.'
+      }, 503);
+    }
+
+    if (route === 'mail' && request.method === 'GET') {
+      const result = await provider.search({ accountId: ACCOUNT_ID, query: '', limit: 10 });
+      return json({ items: result.items.slice(0, 10).map(normalizeMailItem), nextCursor: result.nextCursor || null });
+    }
+
+    if (route === 'important' && request.method === 'GET') {
+      const intelligence = new MailIntelligence({ provider });
+      const items = await intelligence.importantMail({ accountId: ACCOUNT_ID, limit: 8 });
+      return json({
+        items: items.slice(0, 8).map((item) => ({
+          summary: item.summary,
+          classification: item.classification,
+          actions: item.actions,
+          dates: item.dates,
+          amounts: item.amounts,
+          suspiciousIndicators: item.suspiciousIndicators,
+          suspiciousVerdict: item.suspiciousVerdict,
+          importance: item.importance,
+          evidence: item.evidence
+        }))
+      });
+    }
+
+    if (route === 'ask' && request.method === 'POST') {
+      const raw = await request.text();
+      if (raw.length > 2000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      const question = requireQuestion(body.question);
+      const intelligence = new MailIntelligence({ provider });
+      return json(await intelligence.answer({
+        accountId: ACCOUNT_ID,
+        question,
+        retrievalQuery: broadQuestion(question) ? 'newer_than:30d' : undefined,
+        limit: 5
+      }));
+    }
+
+    if (route === 'explain' && request.method === 'GET') {
+      const messageId = url.searchParams.get('messageId');
+      if (!messageId || messageId.length > 180) throw new EmailProviderError('invalid_request');
+      const intelligence = new MailIntelligence({ provider });
+      return json(await intelligence.explainMessage({ accountId: ACCOUNT_ID, messageId }));
+    }
+
+    return json({ error: 'not_found' }, 404);
+  } catch (error) {
+    return safeError(error);
+  }
+}
