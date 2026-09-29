@@ -55,7 +55,7 @@ export function createPilotProvider({ env, fetchImpl = globalThis.fetch } = {}) 
     : async () => env.GMAIL_LIVE_ACCESS_TOKEN;
 
   return new GmailEmailProvider({
-    accountId: ACCOUNT_ID,
+    accountId,
     displayLabel: env.GMAIL_TEST_ACCOUNT_LABEL || 'Connected Gmail account',
     scopes: [GMAIL_READONLY_SCOPE],
     transport: new GmailApiTransport({ accessTokenProvider, fetchImpl })
@@ -84,7 +84,7 @@ function broadQuestion(question) {
   return /\b(important|follow[ -]?up|waiting|today|matters|need to do|action)\b/i.test(question);
 }
 
-export async function handlePilotRequest(request, { env = {}, fetchImpl = globalThis.fetch, provider: injectedProvider = null } = {}) {
+export async function handlePilotRequest(request, { env = {}, fetchImpl = globalThis.fetch, provider: injectedProvider = null, accountId = ACCOUNT_ID } = {}) {
   try {
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
@@ -116,13 +116,13 @@ export async function handlePilotRequest(request, { env = {}, fetchImpl = global
     }
 
     if (route === 'mail' && request.method === 'GET') {
-      const result = await provider.search({ accountId: ACCOUNT_ID, query: '', limit: 10 });
+      const result = await provider.search({ accountId, query: '', limit: 10 });
       return json({ items: result.items.slice(0, 10).map(normalizeMailItem), nextCursor: result.nextCursor || null });
     }
 
     if (route === 'important' && request.method === 'GET') {
       const intelligence = new MailIntelligence({ provider });
-      const items = await intelligence.importantMail({ accountId: ACCOUNT_ID, limit: 8 });
+      const items = await intelligence.importantMail({ accountId, limit: 8 });
       return json({
         items: items.slice(0, 8).map((item) => ({
           summary: item.summary,
@@ -146,7 +146,7 @@ export async function handlePilotRequest(request, { env = {}, fetchImpl = global
       const question = requireQuestion(body.question);
       const intelligence = new MailIntelligence({ provider });
       return json(await intelligence.answer({
-        accountId: ACCOUNT_ID,
+        accountId,
         question,
         retrievalQuery: broadQuestion(question) ? 'newer_than:30d' : undefined,
         limit: 5
@@ -157,7 +157,7 @@ export async function handlePilotRequest(request, { env = {}, fetchImpl = global
       const messageId = url.searchParams.get('messageId');
       if (!messageId || messageId.length > 180) throw new EmailProviderError('invalid_request');
       const intelligence = new MailIntelligence({ provider });
-      return json(await intelligence.explainMessage({ accountId: ACCOUNT_ID, messageId }));
+      return json(await intelligence.explainMessage({ accountId, messageId }));
     }
 
     return json({ error: 'not_found' }, 404);
