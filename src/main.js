@@ -143,7 +143,7 @@ function renderReplyDraft(draft, approval = null) {
   body.value = draft.body || '';
   body.dataset.savedBody = draft.body || '';
   body.setAttribute('aria-label', 'Reply body');
-  body.disabled = ['APPROVED', 'SENDING', 'SENT'].includes(draft.state);
+  body.disabled = ['REVIEW_REQUIRED', 'APPROVED', 'SENDING', 'SENT'].includes(draft.state);
 
   const status = document.createElement('p');
   status.className = 'status-line reply-review__status';
