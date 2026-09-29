@@ -152,6 +152,85 @@ gmailDisconnect.addEventListener('click', async () => {
   }
 });
 
+function renderEvidenceItem(evidence, index) {
+  const item = document.createElement('li');
+  item.className = 'evidence-item';
+  const text = document.createElement('span');
+  const label = evidence.citation || `[${index + 1}]`;
+  const sender = evidence.sender?.name || evidence.sender?.address || 'Mail';
+  const date = evidence.timestamp ? new Date(evidence.timestamp).toLocaleDateString('en-AU') : '';
+  text.textContent = [label, sender, evidence.subject || '(no subject)', date].filter(Boolean).join(' · ');
+  item.append(text);
+  if (evidence.messageId) {
+    const explain = document.createElement('button');
+    explain.type = 'button';
+    explain.className = 'evidence-action';
+    explain.textContent = 'Explain';
+    explain.dataset.messageId = evidence.messageId;
+    item.append(explain);
+  }
+  return item;
+}
+
+async function showExplanation(messageId) {
+  mailDetail.hidden = false;
+  mailDetail.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'mail-detail__loading';
+  loading.textContent = 'Explaining message from Gmail evidence…';
+  mailDetail.append(loading);
+  try {
+    const result = await api('/explain?messageId=' + encodeURIComponent(messageId));
+    mailDetail.replaceChildren();
+
+    const heading = document.createElement('div');
+    heading.className = 'mail-detail__heading';
+    const kicker = document.createElement('p');
+    kicker.className = 'card-kicker';
+    kicker.textContent = 'Grounded explanation';
+    const title = document.createElement('h3');
+    title.textContent = result.evidence?.subject || 'Email explanation';
+    heading.append(kicker, title);
+
+    const summary = document.createElement('p');
+    summary.className = 'mail-detail__summary';
+    summary.textContent = result.summary || 'No message summary was available.';
+
+    const facts = document.createElement('ul');
+    facts.className = 'mail-detail__facts';
+    const rows = [
+      ['Sender', result.evidence?.sender?.name || result.evidence?.sender?.address || 'Unknown sender'],
+      ['Actions', result.actions?.join(' ') || 'No action detected'],
+      ['Dates', result.dates?.join(', ') || 'No date detected'],
+      ['Amounts', result.amounts?.join(', ') || 'No amount detected'],
+      ['Classification', result.classification?.category || 'general']
+    ];
+    for (const [label, value] of rows) {
+      const item = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = label + ': ';
+      item.append(strong, document.createTextNode(value));
+      facts.append(item);
+    }
+
+    const evidence = document.createElement('p');
+    evidence.className = 'mail-detail__evidence';
+    evidence.textContent = 'Evidence: ' + [
+      result.evidence?.sender?.name || result.evidence?.sender?.address,
+      result.evidence?.subject,
+      result.evidence?.timestamp ? new Date(result.evidence.timestamp).toLocaleString('en-AU') : ''
+    ].filter(Boolean).join(' · ');
+
+    mailDetail.append(heading, summary, facts, evidence);
+    mailDetail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (error) {
+    mailDetail.replaceChildren();
+    const message = document.createElement('p');
+    message.textContent = connectionMessage(error.code);
+    mailDetail.append(message);
+  }
+}
+
 document.querySelector('#ask-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const question = askInput.value.trim();
@@ -164,16 +243,19 @@ document.querySelector('#ask-form').addEventListener('submit', async (event) => 
   try {
     const result = await api('/ask', { method: 'POST', body: JSON.stringify({ question }) });
     responseText.textContent = result.answer;
-    for (const evidence of result.evidence || []) {
-      const item = document.createElement('li');
-      item.textContent = [evidence.sender?.name || evidence.sender?.address, evidence.subject].filter(Boolean).join(' · ');
-      evidenceList.append(item);
-    }
+    (result.evidence || []).forEach((evidence, index) => evidenceList.append(renderEvidenceItem(evidence, index)));
   } catch (error) {
     responseText.textContent = connectionMessage(error.code);
   } finally {
     button.disabled = false;
   }
+});
+
+evidenceList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-message-id]');
+  if (!button) return;
+  selectView('mail');
+  await showExplanation(button.dataset.messageId);
 });
 
 function renderImportantItem(item) {
@@ -195,10 +277,21 @@ function renderImportantItem(item) {
   title.textContent = item.evidence?.subject || '(no subject)';
   const summary = document.createElement('p');
   summary.textContent = item.summary || item.importance?.reasons?.join(' ') || 'Review this message.';
+  const actions = document.createElement('div');
+  actions.className = 'mail-card__actions';
   const tag = document.createElement('span');
   tag.className = 'signal-tag';
   tag.textContent = item.classification?.category === 'security_review' ? 'Security review' : 'Important';
-  body.append(top, title, summary, tag);
+  actions.append(tag);
+  if (item.evidence?.messageId) {
+    const explain = document.createElement('button');
+    explain.type = 'button';
+    explain.className = 'record-action';
+    explain.textContent = 'Explain';
+    explain.dataset.messageId = item.evidence.messageId;
+    actions.append(explain);
+  }
+  body.append(top, title, summary, actions);
   card.append(icon, body);
   return card;
 }
@@ -236,8 +329,7 @@ async function loadImportant({ force = false } = {}) {
 }
 
 function renderMailItem(item) {
-  const card = document.createElement('button');
-  card.type = 'button';
+  const card = document.createElement('article');
   card.className = 'mail-row';
   card.dataset.messageId = item.id;
   const main = document.createElement('span');
@@ -250,8 +342,13 @@ function renderMailItem(item) {
   const meta = document.createElement('span');
   meta.className = 'mail-row__meta';
   meta.textContent = item.timestamp ? new Date(item.timestamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '';
+  const explain = document.createElement('button');
+  explain.type = 'button';
+  explain.className = 'mail-row__explain';
+  explain.textContent = 'Explain';
+  explain.dataset.messageId = item.id;
   if (item.readState === 'unread') card.classList.add('mail-row--unread');
-  card.append(main, meta);
+  card.append(main, meta, explain);
   return card;
 }
 
@@ -275,20 +372,16 @@ async function loadMail() {
 }
 
 mailList.addEventListener('click', async (event) => {
-  const row = event.target.closest('[data-message-id]');
-  if (!row) return;
-  mailDetail.hidden = false;
-  mailDetail.textContent = 'Explaining message…';
-  try {
-    const result = await api('/explain?messageId=' + encodeURIComponent(row.dataset.messageId));
-    const pieces = [result.summary];
-    if (result.actions?.length) pieces.push('Actions: ' + result.actions.join(' '));
-    if (result.dates?.length) pieces.push('Dates: ' + result.dates.join(', '));
-    if (result.amounts?.length) pieces.push('Amounts: ' + result.amounts.join(', '));
-    mailDetail.textContent = pieces.filter(Boolean).join('\n\n');
-  } catch (error) {
-    mailDetail.textContent = connectionMessage(error.code);
-  }
+  const button = event.target.closest('.mail-row__explain[data-message-id]');
+  if (!button) return;
+  await showExplanation(button.dataset.messageId);
+});
+
+importantList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-message-id]');
+  if (!button) return;
+  selectView('mail');
+  await showExplanation(button.dataset.messageId);
 });
 
 function openDatabase() {
