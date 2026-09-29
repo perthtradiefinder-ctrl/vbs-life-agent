@@ -245,7 +245,7 @@ async function run() {
 
   const important = await intelligence.importantMail({
     accountId: 'account_grounding_primary',
-    limit: 3
+    limit: 4
   });
   assert.equal(important.length, 3);
   assert.equal(important[0].importance.important, true);
