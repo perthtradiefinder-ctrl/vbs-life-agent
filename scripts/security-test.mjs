@@ -60,10 +60,7 @@ function testVaultWithStore(store) {
   assert.equal(sealed.alg, 'aes-256-gcm');
   assert.notEqual(JSON.stringify(sealed).includes('synthetic-access-value'), true);
   assert.deepEqual(vault.read({ accountId: 'account-synthetic', provider: 'generic_imap_smtp' }), credentials);
-  assert.throws(
-    () => vault.read({ accountId: 'account-synthetic', provider: 'gmail' }),
-    /not available/
-  );
+  assert.throws(() => vault.read({ accountId: 'account-synthetic', provider: 'gmail' }), /not available/);
   assert.throws(
     () => new CredentialVault({ key: randomBytes(32), store }).read({ accountId: 'account-synthetic', provider: 'generic_imap_smtp' }),
     /Unable to open sealed credentials/
@@ -105,7 +102,10 @@ function testServerConfig() {
 
 function testClientBoundary() {
   const client = fs.readFileSync(path.join(process.cwd(), 'src', 'main.js'), 'utf8');
-  assert.doesNotMatch(client, /process\.env|node:crypto|SESSION_SECRET|CREDENTIAL_ENCRYPTION_KEY|localStorage|sessionStorage|fetch\s*\(/i);
+  assert.doesNotMatch(client, /process\.env|node:crypto|SESSION_SECRET|CREDENTIAL_ENCRYPTION_KEY|localStorage|sessionStorage/i);
+  assert.doesNotMatch(client, /GMAIL_LIVE_ACCESS_TOKEN|GMAIL_REFRESH_TOKEN|GOOGLE_CLIENT_SECRET|https:\/\/gmail\.googleapis\.com/i);
+  assert.match(client, /const API_BASE = '\/api\/pilot'/);
+  assert.match(client, /fetch\(API_BASE \+ path/);
 }
 
 testSessions();
@@ -113,4 +113,4 @@ testVaultWithStore(new MemorySealedCredentialStore());
 testFileStore();
 testServerConfig();
 testClientBoundary();
-console.log('Security boundary tests passed; sessions are server-side and provider credentials are sealed before storage.');
+console.log('Security boundary tests passed; sessions and provider credentials remain server-side while the client uses only the same-origin pilot API.');
