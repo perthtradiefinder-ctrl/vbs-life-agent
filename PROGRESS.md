@@ -5,13 +5,26 @@
 - Product: VBS Life Agent
 - Commercial readiness: 30% (unchanged pending completed production Gmail connection and final UAT)
 - Portfolio state: Active Sprint
-- Current pilot: one Gmail account; account connection is not yet production-verified
-- Repository checkpoint: latest application-code checkpoint is `509f95905cdf0bdf2763899d6b66a92d2e092528`; later main commits reconcile PRD/progress only. Gmail OAuth helper primitives exist, but the product-level connection journey is not wired
-- Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow
-- Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: Airtable last verified Netlify production deploy `6abb300fa756cf92bfcb2365` ready from application-code checkpoint `509f95905cdf0bdf2763899d6b66a92d2e092528`. Later repository commits are documentation/control updates; exact deployment parity must be re-read before any release claim
-- Production verification: NOT PASSED. Owner UAT confirms Gmail cannot be connected from the product; no live mailbox connection is currently accepted as production-verified
+- Current pilot: one Gmail account; mailbox API is session-gated, but account connection and session issuance are not yet production-verified
+- Repository checkpoint: LA-03-02 adds a fail-closed session gate in front of every `/api/pilot/*` route; Gmail OAuth helper primitives exist, but the product-level connection and session-issuance journey is not wired
+- Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow and issue the authenticated owner session
+- Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
+- Deployment state: the LA-03-02 checkpoint is release-gated on a ready Netlify deploy plus an anonymous production probe returning `401 authentication_required`; deployment identifiers are recorded in the release handoff
+- Production verification: API containment is the LA-03-02 production gate. Product connection/UAT remains NOT PASSED because OAuth-backed session issuance and the in-app Gmail connection journey are not yet implemented
 - Provider live tests: Gmail read/search and controlled send have prior bounded live evidence; Outlook and IMAP/Yahoo remain deferred
+
+## LA-03-02 mailbox API containment
+
+The production mailbox boundary now:
+
+- Requires an authenticated server-side session before route dispatch or provider construction.
+- Returns a safe `401 authentication_required` response with `Cache-Control: no-store` when the session is absent, invalid or unavailable.
+- Uses the existing opaque signed `vbs_session` cookie and server-side `SessionStore`; the Netlify function reads `SESSION_SECRET` only from the deployment environment.
+- Fails closed when `SESSION_SECRET` is absent or invalid.
+- Covers Status, Mail, Important, Ask and Explain with synthetic denial tests that assert no provider method is reached.
+- Preserves bounded authenticated behavior and adds no provider-specific application branch or outbound send path.
+
+OAuth-backed session creation is deliberately not part of LA-03-02. LA-05-03 must issue the owner session after validated OAuth state/PKCE and server-side token exchange.
 
 ## LA-10-01 UAT finding
 
@@ -75,7 +88,7 @@ No real mailbox fixtures, tokens, passwords or user screenshot contents were com
 
 ## Remaining blockers
 
-1. The product has no explicit **Connect Gmail** action in the Mail UI.
+1. The product has no explicit **Connect Gmail** action in the Mail UI and therefore cannot yet issue the authenticated owner session required by the mailbox API.
 2. The pilot API has no production OAuth start route that creates/validates state and PKCE before redirecting to Google consent.
 3. The pilot API has no callback route that validates state, exchanges the code server-side and stores the refresh token through the existing sealed credential boundary.
 4. Airtable records the Google client ID, client secret and a secret production Gmail refresh token as configured in Netlify, so a missing secret is no longer the portfolio blocker; the working product connection path and live retrieval still require verification.
@@ -83,7 +96,7 @@ No real mailbox fixtures, tokens, passwords or user screenshot contents were com
 
 ## Next action
 
-Implement **LA-05-03** in the existing `perthtradiefinder-ctrl/vbs-life-agent` repository and existing Netlify site: Connect Gmail UI → server-side OAuth start/state/PKCE → Google consent → callback/code exchange → sealed server-side refresh-token storage → `/api/pilot/status` connected → bounded live Mail/Important/Ask retrieval. Then repeat the iPhone LA-10 critical-path UAT. Do not create another site and do not put token values in Git, Airtable or client code.
+Implement **LA-05-03** in the existing `perthtradiefinder-ctrl/vbs-life-agent` repository and existing Netlify site: Connect Gmail UI → server-side OAuth start/state/PKCE → Google consent → callback/code exchange → sealed server-side refresh-token storage → issue the authenticated owner session → `/api/pilot/status` connected → bounded live Mail/Important/Ask retrieval. Then repeat the iPhone LA-10 critical-path UAT. Do not create another site and do not put token values in Git, Airtable or client code.
 
 
 ## Change log
@@ -102,6 +115,7 @@ Implement **LA-05-03** in the existing `perthtradiefinder-ctrl/vbs-life-agent` r
 | 2026-09-29 | Built LA-10 functional correction | Main commit `bab305a5...`; CI run `36504129196` passed full functional/security suite |
 | 2026-09-29 | Corrected configured-provider account ID and added regression coverage | `npm test`, `npm run pilot:check` and `npm run build` passed |
 | 2026-09-29 | Reconciled the production blocker to missing product-level Gmail OAuth connection flow | Source inspection at main `509f959...`: OAuth helpers exist, but UI/start/callback/sealed account-connection path is not wired; LA-05-03 is now current |
+| 2026-09-29 | Protected the production mailbox API | LA-03-02 fail-closed session gate denies anonymous access before provider I/O; authenticated bounded behavior remains covered |
 
 - Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
 - Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
@@ -111,3 +125,4 @@ Implement **LA-05-03** in the existing `perthtradiefinder-ctrl/vbs-life-agent` r
 - Netlify reports one deployed `pilot` server function with route `/api/pilot/*`.
 - Netlify deployment secret scan reported no matches.
 - Airtable's current Gmail integration record states the Google OAuth client ID, secret and a secret production Gmail refresh token are configured in Netlify. This does not constitute a passed product connection: the in-app OAuth journey and live bounded mailbox retrieval remain unverified.
+
