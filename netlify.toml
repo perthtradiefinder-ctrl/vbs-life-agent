@@ -1,1 +1,6 @@
-[build]\ncommand = "npm run site:build"\npublish = "dist"\n\n[functions]\ndirectory = "netlify/functions"\n
+[build]
+command = "npm run site:build"
+publish = "dist"
+
+[functions]
+directory = "netlify/functions"
