@@ -48,6 +48,19 @@ function uniqueMatches(values) {
   return [...new Set(values.map((value) => compact(value)).filter(Boolean))];
 }
 
+async function mapConcurrent(items, concurrency, worker) {
+  const output = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      output[index] = await worker(items[index], index);
+    }
+  });
+  await Promise.all(runners);
+  return output;
+}
+
 export function buildRetrievalQuery(question) {
   const clean = requiredText(question, 'Question', 500)
     .toLowerCase()
@@ -237,16 +250,14 @@ export class MailIntelligence {
     });
 
     const selected = (result.items || []).slice(0, pageSize);
-    const messages = [];
-    for (const candidate of selected) {
+    return mapConcurrent(selected, 3, async (candidate) => {
       const full = await this.#provider.getMessage({
         accountId,
         messageId: candidate.id,
         includeBody: true
       });
-      messages.push(full.message);
-    }
-    return messages;
+      return full.message;
+    });
   }
 
   async explainMessage({ accountId, messageId } = {}) {
@@ -271,16 +282,18 @@ export class MailIntelligence {
       limit: pageSize
     });
 
-    const analyses = [];
-    for (const candidate of (result.items || []).slice(0, pageSize)) {
+    const selected = (result.items || []).slice(0, pageSize);
+    const hydrated = await mapConcurrent(selected, 3, async (candidate) => {
       const full = await this.#provider.getMessage({
         accountId,
         messageId: candidate.id,
         includeBody: true
       });
-      const analysis = analyzeMessage(full.message);
-      if (analysis.importance.important) analyses.push(analysis);
-    }
+      return full.message;
+    });
+    const analyses = hydrated
+      .map((message) => analyzeMessage(message))
+      .filter((analysis) => analysis.importance.important);
 
     return analyses.sort((left, right) => {
       const scoreDelta = right.importance.score - left.importance.score;
