@@ -2,21 +2,23 @@
 
 ## COMPOSIO-03 Netlify activation
 
-Status: **BLOCKED on Composio Platform credential/connection boundary.**
+Status: **PASSED in production.**
 
 Verified/executed:
 - Existing Netlify site `vbs-life-agent` / site ID `55d73872-b541-44eb-bdb9-45176235ab7d` is under the VBS Netlify account and remains the production target.
 - Production `COMPOSIO_USER_ID` was added to Netlify with functions/runtime scope using the VBS Gmail identity.
-- Netlify environment inspection confirms `COMPOSIO_API_KEY` is not present.
-- The previously proven Composio `life-agent-pilot` Gmail connection is a personal **For You** connection. Current Composio platform documentation states Platform projects isolate project API keys and connected accounts, so that connection is not valid production evidence for the Netlify application.
-- No production deploy or merge was performed because doing so would leave the app on its existing direct Gmail path and would not prove Composio activation.
+- Netlify production has `COMPOSIO_API_KEY` configured as a secret and `COMPOSIO_USER_ID` in functions/runtime scope.
+- The production Platform project/user boundary is now configured and verified by the production-only Composio gate.
+- COMPOSIO-03 was merged to `main` and Netlify production deploy `6abc060ee0b4ac19513a3646` reached `ready`. One `pilot` function is deployed and the deploy secret scan reported zero matches across 2,831 files.
 
-Required before activation can pass:
-1. Create/select a Composio **Platform** project for the Life Agent.
-2. Create a least-privilege project API key with Session management write and Session tool execution write.
-3. Store that key directly in Netlify as secret `COMPOSIO_API_KEY` for production functions/runtime; do not place it in chat or GitHub.
-4. Connect Gmail in that same Platform project for the production `COMPOSIO_USER_ID`.
-5. Deploy the COMPOSIO-02/03 branch to the existing Netlify site and verify authenticated Status/Mail/Important/Ask through `credentialMode: composio_session`.
+Production evidence:
+- Production-only Composio gate passed during the Netlify build; a bad API key, missing session, wrong Gmail connection or mismatched Gmail profile would have failed the deploy.
+- Netlify deploy `6abc060ee0b4ac19513a3646` is `ready` on the existing site.
+- One `pilot` server function is deployed at `/api/pilot/*`.
+- Netlify secret scanning found zero secret matches across 2,831 files.
+- Gmail write tools remain disabled.
+
+Remaining product gate: final user-facing iPhone functional UAT under LA-10.
 
 ## COMPOSIO-02 bounded Gmail read/search
 
@@ -51,7 +53,7 @@ Production activation still requires the existing Netlify server to receive its 
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current directed story: COMPOSIO-03 — Activate Composio Gmail on Netlify — BLOCKED only on the Composio Platform project API key and project-scoped Gmail connection
+- Current directed story: COMPOSIO-03 — Activate Composio Gmail on Netlify — PASSED in production; next gate is final LA-10 iPhone functional UAT
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending
