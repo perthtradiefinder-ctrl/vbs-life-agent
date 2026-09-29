@@ -71,6 +71,25 @@ export function buildRetrievalQuery(question) {
   return [...new Set(tokens)].slice(0, 5).join(' ');
 }
 
+export function buildRetrievalPlan(question) {
+  const asked = requiredText(question, 'Question', 500);
+  const lower = asked.toLowerCase();
+
+  if (/\b(what|which).*\b(needs?|need)\b.*\b(attention|action)\b|\banything important\b|\bwhat should i follow up\b/i.test(lower)) {
+    return { intent: 'attention', query: 'newer_than:30d', limit: MAX_IMPORTANT_SCAN };
+  }
+
+  if (/\bhow much\b.*\b(pay|owe|due)\b|\b(amount|total)\b.*\b(pay|owe|due)\b/i.test(lower)) {
+    return { intent: 'payment_amount', query: 'newer_than:90d {invoice payment pay due}', limit: MAX_CHAT_EVIDENCE };
+  }
+
+  if (/\b(invoice|invoices)\b.*\b(due|pay|payment|overdue)\b|\b(due|overdue)\b.*\b(invoice|invoices)\b/i.test(lower)) {
+    return { intent: 'invoice_due', query: 'newer_than:90d {invoice payment pay due}', limit: MAX_CHAT_EVIDENCE };
+  }
+
+  return { intent: 'search', query: buildRetrievalQuery(asked), limit: MAX_CHAT_EVIDENCE };
+}
+
 export function extractAmounts(text) {
   const input = compact(text);
   const pattern = /\b(?:AUD|USD|NZD|GBP|EUR)\s*\$?\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\b|\$\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?/gi;
@@ -83,7 +102,7 @@ export function extractDates(text) {
   const patterns = [
     /\b\d{4}-\d{2}-\d{2}\b/g,
     /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,
-    /\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}\b/gi,
+    /\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?\b/gi,
     /\b(?:today|tomorrow|tonight)\b/gi
   ];
   for (const pattern of patterns) found.push(...(input.match(pattern) || []));
@@ -305,16 +324,37 @@ export class MailIntelligence {
   async answer({ accountId, question, retrievalQuery, limit = MAX_CHAT_EVIDENCE } = {}) {
     requiredText(accountId, 'Account ID', 96);
     const asked = requiredText(question, 'Question', 500);
-    const query = retrievalQuery === undefined
-      ? buildRetrievalQuery(asked)
-      : (typeof retrievalQuery === 'string' && retrievalQuery.length <= 500 ? retrievalQuery.trim() : null);
-    if (query === null) throw new EmailProviderError('invalid_request');
+    const plan = retrievalQuery === undefined
+      ? buildRetrievalPlan(asked)
+      : {
+          intent: 'search',
+          query: typeof retrievalQuery === 'string' && retrievalQuery.length <= 500 ? retrievalQuery.trim() : null,
+          limit
+        };
+    if (plan.query === null) throw new EmailProviderError('invalid_request');
 
-    const messages = await this.#retrieve({ accountId, query, limit });
-    if (messages.length === 0) {
+    let analyses;
+    if (plan.intent === 'attention') {
+      analyses = await this.importantMail({
+        accountId,
+        query: plan.query,
+        limit: Math.min(plan.limit, MAX_IMPORTANT_SCAN)
+      });
+      analyses = analyses.slice(0, MAX_CHAT_EVIDENCE);
+    } else {
+      const messages = await this.#retrieve({
+        accountId,
+        query: plan.query,
+        limit: Math.min(plan.limit, MAX_CHAT_EVIDENCE)
+      });
+      analyses = messages.map((message) => analyzeMessage(message));
+    }
+
+    if (analyses.length === 0) {
       return {
         question: asked,
-        queryUsed: query,
+        intent: plan.intent,
+        queryUsed: plan.query,
         grounded: false,
         status: 'insufficient_evidence',
         answer: 'I could not find enough mailbox evidence to answer that question.',
@@ -322,23 +362,80 @@ export class MailIntelligence {
       };
     }
 
-    const analyses = messages.map((message) => analyzeMessage(message));
-    const evidence = analyses.map((analysis) => analysis.evidence);
-    const statements = analyses.map((analysis) => {
-      const subject = analysis.evidence.subject || '(no subject)';
-      const detail = analysis.summary || analysis.evidence.snippet || 'No message text was available.';
-      return `From “${subject}”: ${detail}`;
-    });
+    const evidence = analyses.map((analysis, index) => ({
+      ...analysis.evidence,
+      citation: `[${index + 1}]`
+    }));
+
+    const cite = (index) => evidence[index]?.citation || '';
+    let answer;
+
+    if (plan.intent === 'attention') {
+      const lines = analyses.map((analysis, index) => {
+        const subject = analysis.evidence.subject || '(no subject)';
+        const reason = analysis.importance.reasons[0] || analysis.summary || 'Review recommended.';
+        return `${cite(index)} “${subject}” — ${reason}`;
+      });
+      answer = `I found ${analyses.length} message${analyses.length === 1 ? '' : 's'} that need attention. ${lines.join(' ')}`;
+    } else if (plan.intent === 'invoice_due') {
+      const invoiceMatches = analyses
+        .map((analysis, index) => ({ analysis, index }))
+        .filter(({ analysis }) => analysis.classification.category === 'finance' || analysis.amounts.length > 0 || /invoice/i.test(analysis.evidence.subject));
+      if (invoiceMatches.length === 0) {
+        return {
+          question: asked,
+          intent: plan.intent,
+          queryUsed: plan.query,
+          grounded: false,
+          status: 'insufficient_evidence',
+          answer: 'I found matching mail, but not enough evidence to confirm an invoice is due.',
+          evidence: []
+        };
+      }
+      answer = invoiceMatches.map(({ analysis, index }) => {
+        const subject = analysis.evidence.subject || '(no subject)';
+        const amount = analysis.amounts[0] ? ` Amount: ${analysis.amounts[0]}.` : '';
+        const due = analysis.dates[0] ? ` Due/date mentioned: ${analysis.dates[0]}.` : '';
+        return `${cite(index)} “${subject}” is invoice/payment-related.${amount}${due}`;
+      }).join(' ');
+    } else if (plan.intent === 'payment_amount') {
+      const amountMatches = analyses
+        .map((analysis, index) => ({ analysis, index }))
+        .filter(({ analysis }) => analysis.amounts.length > 0);
+      if (amountMatches.length === 0) {
+        return {
+          question: asked,
+          intent: plan.intent,
+          queryUsed: plan.query,
+          grounded: false,
+          status: 'insufficient_evidence',
+          answer: 'I found payment-related mail, but no payment amount was present in the retrieved evidence.',
+          evidence: []
+        };
+      }
+      answer = amountMatches.map(({ analysis, index }) => {
+        const subject = analysis.evidence.subject || '(no subject)';
+        return `${cite(index)} I found ${analysis.amounts.join(', ')} in “${subject}”.`;
+      }).join(' ');
+    } else {
+      answer = analyses.map((analysis, index) => {
+        const subject = analysis.evidence.subject || '(no subject)';
+        const detail = analysis.summary || analysis.evidence.snippet || 'No message text was available.';
+        return `${cite(index)} From “${subject}”: ${detail}`;
+      }).join(' ');
+    }
 
     return {
       question: asked,
-      queryUsed: query,
+      intent: plan.intent,
+      queryUsed: plan.query,
       grounded: true,
       status: 'grounded',
-      answer: statements.join(' '),
+      answer,
       evidence,
-      findings: analyses.map((analysis) => ({
+      findings: analyses.map((analysis, index) => ({
         evidenceId: analysis.evidence.evidenceId,
+        citation: cite(index),
         classification: analysis.classification,
         actions: analysis.actions,
         dates: analysis.dates,
@@ -348,5 +445,4 @@ export class MailIntelligence {
         importance: analysis.importance
       }))
     };
-  }
-}
+  }}
