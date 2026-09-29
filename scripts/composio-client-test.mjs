@@ -7,7 +7,9 @@ const replies = [
   { redirect_url: 'https://app.composio.dev/link/test', connected_account_id: 'ca_test' },
   { data: { emailAddress: 'pilot@example.com', messagesTotal: 3, threadsTotal: 2 } },
   { data: { messages: [{ messageId: 'm1', threadId: 't1' }], nextPageToken: 'next' } },
-  { data: { messageId: 'm1', threadId: 't1', messageTimestamp: '2026-09-29T13:45:28Z' } }
+  { data: { messageId: 'm1', threadId: 't1', messageTimestamp: '2026-09-29T13:45:28Z' } },
+  { data: { id: 'draft-1', message: { id: 'draft-message-1', threadId: 't1' } } },
+  { data: { id: 'sent-message-1', threadId: 't1' } }
 ];
 
 const fetchImpl = async (url, options = {}) => {
@@ -42,13 +44,29 @@ const message = await client.fetchGmailMessage({
 });
 assert.equal(message.messageId, 'm1');
 
+const draft = await client.createGmailDraft({
+  sessionId: session.session_id,
+  recipientEmail: 'recipient@synthetic.test',
+  body: 'Approved synthetic reply body.',
+  threadId: 't1'
+});
+assert.equal(draft.draftId, 'draft-1');
+
+const sent = await client.sendGmailDraft({
+  sessionId: session.session_id,
+  draftId: draft.draftId
+});
+assert.equal(sent.providerMessageId, 'sent-message-1');
+
 const createBody = JSON.parse(calls[0].options.body);
 assert.deepEqual(createBody.toolkits.enable, ['gmail']);
 assert.equal(Object.hasOwn(createBody.toolkits, 'enabled'), false);
 assert.deepEqual(createBody.tools.gmail.enable, [
   'GMAIL_GET_PROFILE',
   'GMAIL_FETCH_EMAILS',
-  'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID'
+  'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID',
+  'GMAIL_CREATE_EMAIL_DRAFT',
+  'GMAIL_SEND_DRAFT'
 ]);
 assert.equal(Object.hasOwn(createBody.tools.gmail, 'enabled'), false);
 assert.equal(createBody.manage_connections.enable, true);
@@ -80,6 +98,23 @@ assert.deepEqual(JSON.parse(calls[4].options.body), {
     format: 'metadata'
   }
 });
+assert.deepEqual(JSON.parse(calls[5].options.body), {
+  tool_slug: 'GMAIL_CREATE_EMAIL_DRAFT',
+  arguments: {
+    user_id: 'me',
+    recipient_email: 'recipient@synthetic.test',
+    body: 'Approved synthetic reply body.',
+    is_html: false,
+    thread_id: 't1'
+  }
+});
+assert.deepEqual(JSON.parse(calls[6].options.body), {
+  tool_slug: 'GMAIL_SEND_DRAFT',
+  arguments: {
+    user_id: 'me',
+    draft_id: 'draft-1'
+  }
+});
 assert.equal(calls.every((call) => call.options.headers['x-api-key'] === 'test-key'), true);
 
 await assert.rejects(
@@ -87,4 +122,4 @@ await assert.rejects(
   /bounded range/
 );
 
-console.log('Composio client contract passed: Gmail is restricted to profile, bounded metadata search and selected-message hydration.');
+console.log('Composio client contract passed: Gmail is restricted to bounded reads plus approved draft-create and draft-send tools.');
