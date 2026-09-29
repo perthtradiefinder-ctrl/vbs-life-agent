@@ -93,11 +93,11 @@ export function createComposioClient({
           toolkits: { enabled: ['gmail'] },
           tools: { gmail: { enabled: GMAIL_TOOL_ALLOWLIST } },
           manage_connections: {
-            enabled: true,
+            enable: true,
             enable_wait_for_connections: false,
             enable_connection_removal: true
           },
-          workbench: { enable: false, proxy_execution_enabled: false }
+          workbench: { enable: false, enable_proxy_execution: false }
         }
       });
     },
