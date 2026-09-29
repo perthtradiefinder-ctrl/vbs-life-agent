@@ -90,8 +90,8 @@ export function createComposioClient({
         method: 'POST',
         body: {
           user_id: requireValue(userId, 'COMPOSIO_USER_ID'),
-          toolkits: { enabled: ['gmail'] },
-          tools: { gmail: { enabled: GMAIL_TOOL_ALLOWLIST } },
+          toolkits: { enable: ['gmail'] },
+          tools: { gmail: { enable: GMAIL_TOOL_ALLOWLIST } },
           manage_connections: {
             enable: true,
             enable_wait_for_connections: false,
