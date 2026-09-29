@@ -6,64 +6,87 @@
 - Commercial readiness: 30% (prior checkpoint; not recalculated in LA-10-01)
 - Portfolio state: Active Sprint
 - Current pilot: one connected Gmail account
-- Repository checkpoint: LA-10-01 PWA/reminders/people pilot shell is built and CI-tested on main; deployment and iPhone UAT are not yet completed
-- Current eligible story: none; LA-10-01 is blocked on an approved HTTPS deployment and manual iPhone critical-path verification
-- Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 built/tested but not passed; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: production deploy ready on Netlify
-- Production verification: deployment verified; iPhone UAT pending
-- Provider live tests: Gmail read/search passed previously; Gmail outbound controlled send passed; Outlook and IMAP/Yahoo remain deferred
+- Repository checkpoint: LA-10-01 functional correction is built on `main` and CI-tested; production still serves the older static-shell deploy
+- Current eligible story: none; LA-10-01 remains blocked until the corrected main commit is deployed, server-side Gmail read credentials are configured, and iPhone UAT is repeated
+- Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 remains open after failed iPhone UAT; LA-06-01 and LA-07-01 remain deferred
+- Deployment state: production is live but currently on older commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`
+- Production verification: initial iPhone UAT failed; corrected build not yet production-verified
+- Provider live tests: Gmail read/search previously passed; Gmail controlled send passed; Outlook and IMAP/Yahoo remain deferred
 
-## LA-10-01 evidence
+## LA-10-01 UAT finding
 
-- Added an installable PWA manifest, service worker and Home Screen installation guidance.
-- Added offline shell caching without caching provider credentials or mailbox content.
-- Added local reminders stored in IndexedDB.
-- Added explicit Waiting on tracking and counts.
-- Added local People context stored separately from mailbox/provider data.
-- Added optional feature-detected voice input with typing fallback.
-- Updated the Mail view to show Gmail as the active pilot provider while keeping Outlook/Yahoo/generic paths deferred.
-- Added `PILOT_RUNBOOK.md` covering ambiguous-send reconciliation, definite-send failures, disabling outbound, provider rollback, PWA reset and sensitive-data review.
-- Updated shell/pilot contracts so the completed Gmail-first pilot state is verified rather than the older disconnected-shell state.
-- GitHub Actions run 36500348888: `npm test` passed.
-- The `npm test` chain explicitly ran `npm run pilot:check`.
-- Pilot check passed installable PWA markers, reminders/people/waiting-on, optional voice, Gmail pilot status and rollback/reconciliation runbook checks.
-- Secret scan passed with no credential-shaped values found.
-- Read-only Netlify audit found no existing dedicated Life Agent deployment in the authoritative VBS team; no replacement or duplicate site was created.
+The owner tested the installed iPhone PWA and supplied screenshots. The evidence shows:
+
+- Home Screen installation/standalone launch works.
+- Navigation between Ask, Important, Mail, Reminders and People works.
+- The deployed Ask screen still returned shell text rather than live grounded Gmail results.
+- Important showed static pilot examples rather than live bounded Gmail evidence.
+- Mail showed static provider status and no live mailbox list.
+- The owner reported that interactions did not work beyond changing screens.
+- Reminders and People therefore did not receive a passing persistence/functionality result.
+
+This UAT is recorded as **failed**, not partially passed.
+
+## Functional correction built
+
+Main commit: `bab305a5b073a5bfc4ef41625911fe24298d60ab`
+
+The correction:
+
+- Adds a same-origin Netlify server function route at `/api/pilot/*`.
+- Reuses the existing provider-neutral `GmailEmailProvider` and `MailIntelligence` modules rather than building a Gmail-specific application.
+- Adds live Status, Ask, Important, Mail and Explain routes with bounded retrieval.
+- Keeps Gmail credentials server-side; the browser receives no OAuth tokens or client secrets.
+- Makes the UI report `Connected`, `Setup required` or safe provider errors instead of pretending Gmail is live.
+- Reworks iPhone IndexedDB operations for Reminders and People and adds visible Saving/Saved/error feedback.
+- Advances the service-worker cache and excludes all `/api/` responses from caching.
+- Uses network-first shell updates to reduce stale installed-PWA behaviour.
+- Restricts Netlify static publishing to generated `dist` assets, preventing server modules and repository files from being served as public static assets.
+- Adds `pilot:api:test` and updates shell/security/pilot checks for the same-origin server boundary.
+
+## Verification
+
+GitHub Actions run `36504129196` on corrected `main`:
+
+- `npm test` — PASS
+- Secret scan — PASS
+- Shell contract — PASS
+- Security boundary tests — PASS
+- Provider contract tests — PASS
+- Grounding tests — PASS
+- Approval tests — PASS
+- Pilot API tests — PASS
+- Pilot check — PASS
+
+No real mailbox fixtures, tokens, passwords or user screenshot contents were committed.
 
 ## Security-invariant check for LA-10-01
 
-- No provider token, password, client secret or mailbox content was added to client code.
-- Client-side persistence is limited to user-created reminders and people context in IndexedDB.
-- Mailbox/provider credentials remain server-side.
-- The PWA service worker caches only static shell assets.
+- Provider credentials remain server-side.
+- Browser code contains no Gmail token, refresh token, client secret or direct Gmail API URL.
+- Client calls only the same-origin `/api/pilot` server route.
+- Mail retrieval remains bounded.
+- Attachment content is not fetched by the pilot API.
+- Service worker does not cache API responses.
+- Reminders and People remain local-only IndexedDB data.
+- Gmail outbound remains behind the existing shared approval service; no new send path was added.
 - Provider-neutral architecture remains intact.
-- Gmail outbound remains behind the shared approval service.
-- Ambiguous sends remain no-auto-resend.
-- Real recipient mailbox details were not copied from the user-provided confirmation screenshot into project files.
-- The historical LA-09 evidence in PRD was normalized to refer to a confirmed dedicated test recipient rather than storing the real recipient address.
+- Static hosting is restricted to public PWA build assets.
 
-## Remaining blocker
+## Remaining blockers
 
-LA-10-01 requires an HTTPS deployment before the installable iPhone PWA can be truthfully verified end to end.
-
-A dedicated Netlify project exists: `vbs-life-agent` (site ID `55d73872-b541-44eb-bdb9-45176235ab7d`). Production deploy `6abb031eaf0cce553816388b` is ready over HTTPS at `https://vbs-life-agent.netlify.app`, from branch `main` commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`.
-
-The owner approved creation and deployment. The Netlify production deploy is now ready. The only remaining LA-10 gate is manual iPhone Add-to-Home-Screen and critical-path UAT.
-
-After deployment, manual iPhone UAT must confirm:
-
-1. The secure URL opens in Safari.
-2. Share → Add to Home Screen installs Life Agent.
-3. The installed app opens standalone.
-4. Ask, Important, Mail, Reminders and People navigation works.
-5. A local reminder persists after closing/reopening the PWA.
-6. A Waiting on reminder is counted correctly.
-7. A local People record persists after closing/reopening the PWA.
-8. No provider credentials are exposed in the client.
+1. Netlify must deploy corrected `main` commit `bab305a5b073a5bfc4ef41625911fe24298d60ab` (or a later commit containing it). Current production deploy is still `6abb031eaf0cce553816388b` from old commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`.
+2. Netlify currently has no server-side Gmail environment variables configured. For persistent live Gmail read access, the preferred configuration is:
+   - `GOOGLE_CLIENT_ID`
+   - `GOOGLE_CLIENT_SECRET`
+   - `GMAIL_REFRESH_TOKEN`
+   - optional `GMAIL_TEST_ACCOUNT_LABEL`
+   A short-lived `GMAIL_LIVE_ACCESS_TOKEN` is supported only as a temporary fallback.
+3. Repeat iPhone UAT after deployment and server configuration.
 
 ## Next action
 
-Run iPhone UAT against `https://vbs-life-agent.netlify.app`: open in Safari, Add to Home Screen, launch standalone, verify all five tabs, add/persist one reminder, verify a Waiting on count, add/persist one person, and confirm no provider credential entry is exposed. If all pass, mark LA-10-01 passed.
+Trigger a production deploy of the existing `vbs-life-agent` Netlify project from the current `main` branch. Do not create another site. After the corrected build is live, configure the Gmail server variables in Netlify without putting secret values in chat or Git, then repeat iPhone functional UAT.
 
 ## Change log
 
@@ -76,10 +99,6 @@ Run iPhone UAT against `https://vbs-life-agent.netlify.app`: open in Safari, Add
 | 2026-09-28 | Passed LA-05-01 Gmail read/search live smoke gate | `npm run live:gmail` and `npm test` passed |
 | 2026-09-29 | Consolidated current pilot to one Gmail account | LA-05-02; provider-neutral expansion paths retained |
 | 2026-09-29 | Built and passed LA-08-01 grounded mail intelligence and chat | Grounding tests passed |
-| 2026-09-29 | Passed LA-09-01 controlled Gmail send gate | Explicit approval + successful `npm run live:send-smoke` through shared approval service |
-| 2026-09-29 | Built LA-10-01 PWA/reminders/people pilot shell | CI `npm test` passed including `pilot:check`; blocked on approved HTTPS deployment + iPhone UAT |
-
-- Netlify project created under the authoritative VBS team: `vbs-life-agent` / `55d73872-b541-44eb-bdb9-45176235ab7d`.
-- Netlify upload could not complete from this runtime because `netlify-mcp.netlify.app` could not be resolved; no deploy exists yet.
-
-- Netlify production deploy verified ready: deploy `6abb031eaf0cce553816388b`, branch `main`, commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`, HTTPS alias `https://vbs-life-agent.netlify.app`.
+| 2026-09-29 | Passed LA-09-01 controlled Gmail send gate | Explicit approval + successful live send through shared approval service |
+| 2026-09-29 | Initial LA-10 iPhone UAT failed | Navigation worked; functional actions were still shell/static |
+| 2026-09-29 | Built LA-10 functional correction | Main commit `bab305a5...`; CI run `36504129196` passed full functional/security suite |
