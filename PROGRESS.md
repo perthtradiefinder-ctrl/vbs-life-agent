@@ -6,7 +6,7 @@
 - Commercial readiness: 30% (prior checkpoint; not recalculated in LA-10-01)
 - Portfolio state: Active Sprint
 - Current pilot: one connected Gmail account
-- Repository checkpoint: LA-10-01 functional correction is built on `main` and CI-tested; production still serves the older static-shell deploy
+- Repository checkpoint: LA-10-01 functional correction and Netlify TOML fix are built on `main` and CI-tested; production still serves the older deploy
 - Current eligible story: none; LA-10-01 remains blocked until the corrected main commit is deployed, server-side Gmail read credentials are configured, and iPhone UAT is repeated
 - Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 remains open after failed iPhone UAT; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: production is live but currently on older commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`
@@ -75,7 +75,7 @@ No real mailbox fixtures, tokens, passwords or user screenshot contents were com
 
 ## Remaining blockers
 
-1. Netlify must deploy corrected `main` commit `bab305a5b073a5bfc4ef41625911fe24298d60ab` (or a later commit containing it). Current production deploy is still `6abb031eaf0cce553816388b` from old commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`.
+1. Netlify must deploy current `main` commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278` (or a later commit containing it). The prior Netlify attempt failed before build because `netlify.toml` contained literal `\\n` text; that TOML defect is now fixed. Current production still reports deploy `6abb031eaf0cce553816388b`.
 2. Netlify currently has no server-side Gmail environment variables configured. For persistent live Gmail read access, the preferred configuration is:
    - `GOOGLE_CLIENT_ID`
    - `GOOGLE_CLIENT_SECRET`
@@ -102,3 +102,7 @@ Trigger a production deploy of the existing `vbs-life-agent` Netlify project fro
 | 2026-09-29 | Passed LA-09-01 controlled Gmail send gate | Explicit approval + successful live send through shared approval service |
 | 2026-09-29 | Initial LA-10 iPhone UAT failed | Navigation worked; functional actions were still shell/static |
 | 2026-09-29 | Built LA-10 functional correction | Main commit `bab305a5...`; CI run `36504129196` passed full functional/security suite |
+
+- Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
+- Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
+- GitHub Actions run `36507820978` passed `npm test` after the TOML fix.
