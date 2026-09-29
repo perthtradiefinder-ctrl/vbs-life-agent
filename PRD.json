@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.4",
+  "version": "1.1.6",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -304,13 +304,69 @@
         "The final iPhone pilot must be deployed over HTTPS and manually pass the functional Ask/Mail plus navigation/reminders/people critical path before LA-10 is marked passed"
       ],
       "evidence": "Initial production iPhone UAT failed: navigation worked but the deployed experience remained shell-like and Gmail could not be connected from the product. The latest application-code checkpoint 509f95905cdf0bdf2763899d6b66a92d2e092528 contains the functional PWA/server correction, Netlify TOML repair and configured-provider account-ID fix. Airtable last verified the existing Netlify production deploy at that same application-code checkpoint; subsequent repository changes are documentation/control reconciliation only and deployment parity must be re-read before a release claim. Source inspection shows the active functional dependency is LA-05-03: Gmail OAuth primitives exist, but there is no Connect Gmail UI, no server OAuth start/state/PKCE route, no callback/code-exchange/token-storage journey, and no owner-verified live mailbox connection from the product. LA-10 remains blocked until LA-05-03 passes and the final iPhone critical-path UAT is repeated."
+    },
+    {
+      "id": "COMPOSIO-02",
+      "section": "COMPOSIO",
+      "title": "Gmail bounded read/search through Life Agent",
+      "passes": true,
+      "blocked": false,
+      "dependencies": [
+        "LA-03-02",
+        "LA-05-01",
+        "LA-08-01"
+      ],
+      "verification": [
+        "npm test",
+        "npm run composio:test",
+        "Live Composio GMAIL_GET_PROFILE",
+        "Live bounded GMAIL_FETCH_EMAILS ids-only query",
+        "Live selected-message metadata/full hydration"
+      ],
+      "acceptance": [
+        "Life Agent preserves the existing provider-neutral EmailProvider boundary and uses a Composio-backed Gmail transport rather than exposing raw Composio tools to the browser",
+        "The Composio session allowlist contains only GMAIL_GET_PROFILE, GMAIL_FETCH_EMAILS and GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+        "Search is bounded to at most 20 messages per Composio page, excludes spam/trash, requests IDs only and hydrates only the selected messages",
+        "Metadata hydration discards Composio preview body text and non-essential infrastructure headers before normalization",
+        "Body content is retrieved only for selected messages requested by the existing Ask, Important or Explain flows; attachment content is never fetched",
+        "Netlify selects Composio only when server-side Composio configuration exists and otherwise preserves the current sealed-refresh-token Gmail path",
+        "No send, delete, label-modification or other Gmail write tool is added"
+      ],
+      "evidence": "Implemented on feature/composio-02-bounded-gmail-read. GitHub Actions run 36606408224 (run 122) passed the full npm test suite at a9fd4c2381013d9b9d07923ac197cffb6299460d. Hosted Composio connection life-agent-pilot was ACTIVE for norm@verticalbusinesssolutions.com.au. Live read-only proof passed for GMAIL_GET_PROFILE (79 messages, 48 threads), bounded GMAIL_FETCH_EMAILS with max_results=2 and ids_only=true, metadata-only selected-message hydration, and one selected full-message shape check. No write tool was executed. Production activation remains a separate deployment configuration step requiring the Netlify server to receive its own Composio API credential/user or session binding."
+    },
+    {
+      "id": "COMPOSIO-03",
+      "section": "COMPOSIO",
+      "title": "Activate Composio Gmail on Netlify and verify Life Agent live",
+      "passes": false,
+      "blocked": true,
+      "dependencies": [
+        "COMPOSIO-02"
+      ],
+      "verification": [
+        "Netlify COMPOSIO_USER_ID exists in production functions/runtime scope",
+        "Netlify COMPOSIO_API_KEY exists as a production secret",
+        "Composio Platform project contains an ACTIVE Gmail connection for the production user ID",
+        "Deploy COMPOSIO-02 code to the existing vbs-life-agent site",
+        "Authenticated /api/pilot/status reports credentialMode composio_session",
+        "Mail, Important and Ask pass bounded live verification through Composio"
+      ],
+      "acceptance": [
+        "Production uses the existing Netlify site and does not create a replacement site",
+        "Composio credentials remain server-side and no secret is committed to GitHub",
+        "The production Composio connection belongs to a Platform project; a For You personal connection is not treated as production evidence",
+        "The Platform project key is least-privilege for session management and session tool execution",
+        "The production Gmail account is connected under the same COMPOSIO_USER_ID used by Netlify",
+        "Production Mail, Important and Ask use the bounded COMPOSIO-02 provider path and no Gmail write tool is enabled"
+      ],
+      "evidence": "Execution started on feature/composio-03-netlify-activation. Netlify site 55d73872-b541-44eb-bdb9-45176235ab7d is verified under the VBS account and production COMPOSIO_USER_ID was added for functions/runtime as norm@verticalbusinesssolutions.com.au. Netlify has no COMPOSIO_API_KEY. Current Composio documentation confirms Platform projects isolate project API keys and connected accounts from For You personal connections; therefore the previously proven life-agent-pilot personal Gmail connection cannot be claimed as the Netlify production project connection. Story is blocked until a Composio Platform project API key is created and stored directly in Netlify and Gmail is connected inside that same Platform project/user boundary."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "oauth_built_awaiting_production_consent",
-    "note": "Gmail remains the only required provider for the current pilot. LA-05-03 is built and locally verified, but the production redirect, owner consent and authenticated bounded retrieval must pass before final LA-10 iPhone UAT. Outlook, Yahoo and generic IMAP/SMTP remain deferred."
+    "status": "composio_03_blocked_on_platform_project_key",
+    "note": "COMPOSIO-02 is implemented and tested. COMPOSIO-03 has the Netlify production user binding but is blocked on a Composio Platform project API key and project-scoped Gmail connection; the existing For You Gmail connection does not carry into Platform."
   },
   "deferred_providers": [
     "outlook",

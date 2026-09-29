@@ -16,13 +16,18 @@
     "oauth:test": "node scripts/oauth-flow-test.mjs",
     "pilot:api:test": "node scripts/pilot-api-test.mjs",
     "pilot:check": "node scripts/pilot-check.mjs",
+    "composio:test": "node scripts/composio-client-test.mjs && node scripts/composio-gmail-provider-test.mjs",
+    "composio:connect:gmail": "node scripts/composio-connect-gmail.mjs",
+    "composio:smoke:gmail": "node scripts/composio-gmail-smoke.mjs",
     "site:build": "node scripts/build-static.mjs",
     "live:gmail": "node scripts/live-gmail.mjs",
     "live:outlook": "node scripts/live-outlook.mjs",
     "live:imap": "node scripts/live-imap.mjs",
     "live:send-smoke": "node scripts/live-send-smoke.mjs",
-    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test && npm run approval:test && npm run oauth:test && npm run pilot:api:test && npm run pilot:check",
-    "build": "npm test && npm run site:build"
+    "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test && npm run approval:test && npm run oauth:test && npm run pilot:api:test && npm run pilot:check && npm run composio:test",
+    "build": "npm test && npm run site:build",
+    "composio:production:gate": "node scripts/composio-production-gate.mjs",
+    "netlify:build": "npm run composio:production:gate && npm run site:build"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.1"

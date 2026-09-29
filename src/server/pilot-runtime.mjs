@@ -1,5 +1,6 @@
 import { EmailProviderError } from '../email/contracts.mjs';
 import {
+  ComposioGmailTransport,
   GmailApiTransport,
   GmailEmailProvider,
   GMAIL_READONLY_SCOPE,
@@ -26,6 +27,7 @@ function safeError(error) {
     if (error.category === 'rate_limited') return json({ error: 'gmail_rate_limited' }, 429);
     if (error.category === 'not_found') return json({ error: 'mail_not_found' }, 404);
     if (error.category === 'invalid_request') return json({ error: 'invalid_request' }, 400);
+    if (error.category === 'not_supported') return json({ error: 'mail_operation_not_supported' }, 400);
     return json({ error: 'gmail_temporarily_unavailable' }, error.retryable ? 503 : 500);
   }
   return json({ error: 'pilot_api_error' }, 500);
@@ -38,7 +40,26 @@ function credentialMode(env) {
   return null;
 }
 
-export function createPilotProvider({ env, fetchImpl = globalThis.fetch } = {}) {
+export function createPilotProvider({
+  env,
+  fetchImpl = globalThis.fetch,
+  composioClient = null,
+  composioSessionId = null,
+  composioSessionProvider = null
+} = {}) {
+  if (composioClient && (composioSessionId || composioSessionProvider)) {
+    return new GmailEmailProvider({
+      accountId: ACCOUNT_ID,
+      displayLabel: env?.GMAIL_TEST_ACCOUNT_LABEL || 'Connected Gmail account',
+      scopes: [GMAIL_READONLY_SCOPE],
+      transport: new ComposioGmailTransport({
+        client: composioClient,
+        sessionId: composioSessionId,
+        sessionProvider: composioSessionProvider
+      })
+    });
+  }
+
   const mode = credentialMode(env || {});
   if (!mode) return null;
 
@@ -99,6 +120,7 @@ export async function handlePilotRequest(request, {
   fetchImpl = globalThis.fetch,
   provider: injectedProvider = null,
   getProvider = null,
+  providerMode = null,
   accountId = ACCOUNT_ID,
   authenticate = null,
   oauth = null
@@ -141,7 +163,7 @@ export async function handlePilotRequest(request, {
       return json({
         provider: 'gmail',
         status: 'connected',
-        credentialMode: injectedProvider ? 'test' : (typeof getProvider === 'function' ? 'sealed_refresh_token' : credentialMode(env)),
+        credentialMode: providerMode || (injectedProvider ? 'test' : (typeof getProvider === 'function' ? 'sealed_refresh_token' : credentialMode(env))),
         message: 'Gmail read access is available through the secure server.'
       });
     }

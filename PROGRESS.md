@@ -1,17 +1,61 @@
 # Progress
 
+## COMPOSIO-03 Netlify activation
+
+Status: **BLOCKED on Composio Platform credential/connection boundary.**
+
+Verified/executed:
+- Existing Netlify site `vbs-life-agent` / site ID `55d73872-b541-44eb-bdb9-45176235ab7d` is under the VBS Netlify account and remains the production target.
+- Production `COMPOSIO_USER_ID` was added to Netlify with functions/runtime scope using the VBS Gmail identity.
+- Netlify environment inspection confirms `COMPOSIO_API_KEY` is not present.
+- The previously proven Composio `life-agent-pilot` Gmail connection is a personal **For You** connection. Current Composio platform documentation states Platform projects isolate project API keys and connected accounts, so that connection is not valid production evidence for the Netlify application.
+- No production deploy or merge was performed because doing so would leave the app on its existing direct Gmail path and would not prove Composio activation.
+
+Required before activation can pass:
+1. Create/select a Composio **Platform** project for the Life Agent.
+2. Create a least-privilege project API key with Session management write and Session tool execution write.
+3. Store that key directly in Netlify as secret `COMPOSIO_API_KEY` for production functions/runtime; do not place it in chat or GitHub.
+4. Connect Gmail in that same Platform project for the production `COMPOSIO_USER_ID`.
+5. Deploy the COMPOSIO-02/03 branch to the existing Netlify site and verify authenticated Status/Mail/Important/Ask through `credentialMode: composio_session`.
+
+## COMPOSIO-02 bounded Gmail read/search
+
+Status: **PASSED in implementation/CI; production activation is a separate deployment configuration gate.**
+
+Built on branch `feature/composio-02-bounded-gmail-read`:
+
+- Added a server-side `ComposioGmailTransport` behind the existing provider-neutral `GmailEmailProvider` boundary.
+- Restricted the Composio session tool allowlist to `GMAIL_GET_PROFILE`, `GMAIL_FETCH_EMAILS` and `GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID` only.
+- Bounded Composio search pages to at most 20 messages, with `ids_only=true`, `include_payload=false`, `verbose=false`, spam/trash excluded and opaque pagination preserved.
+- Hydrates metadata only for selected message IDs and explicitly discards Composio preview-body fields and non-essential infrastructure headers before normalization.
+- Hydrates body text only when the existing provider-neutral Ask, Important or Explain flows request a selected message; attachment content is never downloaded.
+- Netlify can opt into the Composio provider mode only when server-side Composio configuration exists. Without it, the current sealed-refresh-token Gmail path remains unchanged.
+- No Gmail send, delete, label-modification or other write tool was added.
+
+Verification:
+
+- Hosted Composio account alias `life-agent-pilot` — ACTIVE for the VBS Gmail account.
+- `GMAIL_GET_PROFILE` — PASS; profile returned 79 messages and 48 threads.
+- `GMAIL_FETCH_EMAILS` — PASS with `max_results=2`, `ids_only=true`, no spam/trash and a bounded query.
+- Selected-message metadata hydration — PASS.
+- Selected-message full hydration shape check — PASS for one message; no attachment content fetched.
+- GitHub Actions run `36606408224` / run 122 at `a9fd4c2381013d9b9d07923ac197cffb6299460d` — PASS; full `npm test` suite passed.
+
+Production activation still requires the existing Netlify server to receive its own `COMPOSIO_API_KEY` and a valid `COMPOSIO_USER_ID` or `COMPOSIO_SESSION_ID` binding. No secret value is stored in GitHub.
+
+
 ## Current checkpoint
 
 - Product: VBS Life Agent
 - Commercial readiness: 30% (unchanged pending completed production Gmail connection and final UAT)
 - Portfolio state: Active Sprint
-- Current pilot: one Gmail account; mailbox API is session-gated and the production OAuth/session journey is deployed, but owner consent and authenticated production retrieval are not yet verified
+- Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow and issue the authenticated owner session
+- Current directed story: COMPOSIO-03 — Activate Composio Gmail on Netlify — BLOCKED only on the Composio Platform project API key and project-scoped Gmail connection
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending
-- Provider live tests: Gmail read/search and controlled send have prior bounded live evidence; Outlook and IMAP/Yahoo remain deferred
+- Provider live tests: direct Gmail read/search and controlled send have prior bounded live evidence; Composio additionally passed live profile, bounded IDs-only search, metadata hydration and one selected full-message shape check; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-05-03 Gmail OAuth implementation
 
@@ -151,6 +195,7 @@ On `https://vbs-life-agent.netlify.app/#mail`, choose **Connect Gmail**, select 
 | 2026-09-29 | Protected the production mailbox API | LA-03-02 application commit `02fe437...`; CI run `36571899454` passed; Netlify deploy `6abbb80...` ready; all five anonymous production probes returned `401 authentication_required` |
 | 2026-09-29 | Built the LA-05-03 Gmail OAuth/session path locally | Connect/Disconnect UI, state + PKCE, sealed durable refresh token, durable session, owner matching and disconnect coverage; production consent still pending |
 | 2026-09-29 | Merged and deployed the LA-05-03 production OAuth checkpoint | Application commit `58545b74...`; CI run `36575995359` passed; Netlify deploy `6abbbf6...` ready with zero secret-scan matches; plaintext refresh-token environment variable removed after sealed-vault migration; owner consent still pending |
+| 2026-09-30 | Built COMPOSIO-02 bounded Gmail read/search path | Branch `feature/composio-02-bounded-gmail-read`; CI run `36606408224` passed; hosted Composio profile/search/hydration proof passed; production Netlify Composio credential binding remains separate |
 
 - Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
 - Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
