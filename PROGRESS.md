@@ -5,12 +5,12 @@
 - Product: VBS Life Agent
 - Commercial readiness: 30% (unchanged pending completed production Gmail connection and final UAT)
 - Portfolio state: Active Sprint
-- Current pilot: one Gmail account; mailbox API is session-gated and the product OAuth/session journey is built locally, but owner consent and authenticated production retrieval are not yet verified
-- Repository checkpoint: the active LA-05-03 checkpoint adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
+- Current pilot: one Gmail account; mailbox API is session-gated and the production OAuth/session journey is deployed, but owner consent and authenticated production retrieval are not yet verified
+- Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
 - Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow and issue the authenticated owner session
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: Netlify production deploy `6abbb80ab7a03141b53fecf1` is ready from the reconstructed private-source snapshot at application-code commit `02fe437af34797f9db79f1bdef4f04179616a353`; deployment secret scan reported no matches
-- Production verification: LA-03-02 API containment PASSED. LA-05-03 production verification is pending deployment, exact Google redirect-URI registration, owner consent and authenticated Status/Mail/Important/Ask checks
+- Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
+- Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending
 - Provider live tests: Gmail read/search and controlled send have prior bounded live evidence; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-05-03 Gmail OAuth implementation
@@ -27,12 +27,17 @@ Built in the current checkpoint:
 - Disconnect deletes the active Gmail credential and session while retaining only the non-reversible owner fingerprint and leaving IndexedDB reminders/people unchanged.
 - Synthetic coverage for successful connection, replay rejection, account mismatch, sealed storage, session issuance and disconnect.
 
-Local verification:
+Verification:
 
 - `npm test` — PASS.
 - `npm run build` — PASS.
 - `npx netlify-cli functions:build --src netlify/functions --functions .netlify/functions` — PASS.
 - Secret scan — PASS; only synthetic test values are present.
+- GitHub Actions run `36575995359` — PASS.
+- Netlify deploy `6abbbf6f3c6271160943e2dc` — READY; one function; zero secret-scan matches.
+- Anonymous production status — exactly `401 authentication_required` with `Cache-Control: no-store`.
+- Production OAuth start — `302` to Google's authorization endpoint with signed HttpOnly/Secure/SameSite=Lax state, PKCE S256 and exact `gmail.readonly` scope; no token or client secret was exposed.
+- Post-migration redeploy — PASS after removing `GMAIL_REFRESH_TOKEN` from the deployment environment; OAuth start continued from the sealed owner anchor.
 
 LA-05-03 remains `passes=false` until the exact production callback URI is accepted by the existing Google OAuth client, the owner completes consent, and authenticated bounded Status, Mail, Important and Ask retrieval is verified on the existing Netlify site.
 
@@ -118,15 +123,13 @@ No real mailbox fixtures, tokens, passwords or user screenshot contents were com
 
 ## Remaining blockers
 
-1. Deploy the current LA-05-03 checkpoint to the existing Netlify site with server-only `SESSION_SECRET`, `CREDENTIAL_ENCRYPTION_KEY` and the exact production `GMAIL_OAUTH_REDIRECT_URI`.
-2. Confirm the existing Google OAuth client accepts `https://vbs-life-agent.netlify.app/api/pilot/oauth/callback`; a mismatch must remain a blocker rather than creating another OAuth client.
-3. The owner must complete the Google consent screen with the dedicated pilot Gmail account so the product can issue its first authenticated session.
-4. Verify authenticated `/api/pilot/status`, Mail, Important and Ask with bounded live evidence and no mailbox content in logs or artefacts.
-5. LA-10 final iPhone UAT must not be repeated until LA-05-03 is marked passed.
+1. The owner must open Mail, choose Connect Gmail and complete the Google consent screen with the dedicated pilot Gmail account; this will also prove whether the existing client accepts `https://vbs-life-agent.netlify.app/api/pilot/oauth/callback`.
+2. Verify authenticated `/api/pilot/status`, Mail, Important and Ask with bounded live evidence and no mailbox content in logs or artefacts.
+3. LA-10 final iPhone UAT must not be repeated until LA-05-03 is marked passed.
 
 ## Next action
 
-Commit and deploy the current **LA-05-03** checkpoint to the existing Netlify site, register/confirm the exact callback URI on the existing Google OAuth client, complete owner consent, and verify authenticated bounded Status/Mail/Important/Ask retrieval. Then mark LA-05-03 passed and stop; LA-10 iPhone UAT is the following story.
+On `https://vbs-life-agent.netlify.app/#mail`, choose **Connect Gmail**, select the dedicated pilot Gmail account and approve the read-only scope. Then verify authenticated bounded Status/Mail/Important/Ask retrieval, mark LA-05-03 passed and stop; LA-10 iPhone UAT is the following story.
 
 
 ## Change log
@@ -147,6 +150,7 @@ Commit and deploy the current **LA-05-03** checkpoint to the existing Netlify si
 | 2026-09-29 | Reconciled the production blocker to missing product-level Gmail OAuth connection flow | Source inspection at main `509f959...`: OAuth helpers exist, but UI/start/callback/sealed account-connection path is not wired; LA-05-03 is now current |
 | 2026-09-29 | Protected the production mailbox API | LA-03-02 application commit `02fe437...`; CI run `36571899454` passed; Netlify deploy `6abbb80...` ready; all five anonymous production probes returned `401 authentication_required` |
 | 2026-09-29 | Built the LA-05-03 Gmail OAuth/session path locally | Connect/Disconnect UI, state + PKCE, sealed durable refresh token, durable session, owner matching and disconnect coverage; production consent still pending |
+| 2026-09-29 | Merged and deployed the LA-05-03 production OAuth checkpoint | Application commit `58545b74...`; CI run `36575995359` passed; Netlify deploy `6abbbf6...` ready with zero secret-scan matches; plaintext refresh-token environment variable removed after sealed-vault migration; owner consent still pending |
 
 - Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
 - Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
