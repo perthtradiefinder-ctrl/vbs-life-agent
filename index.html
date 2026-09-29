@@ -59,7 +59,7 @@
             <div class="response-mark" aria-hidden="true">✦</div>
             <div>
               <p class="card-kicker">Life Agent · pilot shell</p>
-              <p id="response-text">A secure server connection is required before mailbox evidence can be retrieved.</p>
+              <p id="response-text">Ask a question and Life Agent will retrieve bounded Gmail evidence.</p><ul class="evidence-list" id="ask-evidence"></ul>
             </div>
           </div>
 
@@ -82,27 +82,15 @@
               <p class="card-kicker">Reviewable signals</p>
               <h2 id="important-heading">Important</h2>
             </div>
-            <span class="count-badge">2</span>
+            <span class="count-badge" id="important-count">0</span>
           </div>
           <p class="context-note">Important Mail is evidence-led. Security wording is a review signal, not a definitive fraud verdict.</p>
-          <article class="mail-card">
-            <div class="mail-card__icon mail-card__icon--amber" aria-hidden="true">!</div>
-            <div class="mail-card__body">
-              <div class="mail-card__topline"><span>Pilot example</span><span>Today</span></div>
-              <h3>Appointment confirmation needs a reply</h3>
-              <p>Reason: a date and requested response were detected.</p>
-              <span class="signal-tag">Needs review</span>
-            </div>
-          </article>
-          <article class="mail-card">
-            <div class="mail-card__icon mail-card__icon--blue" aria-hidden="true">$</div>
-            <div class="mail-card__body">
-              <div class="mail-card__topline"><span>Pilot example</span><span>Yesterday</span></div>
-              <h3>Amount mentioned</h3>
-              <p>Reason: a monetary amount was detected in retrieved evidence.</p>
-              <span class="signal-tag signal-tag--blue">Amount found</span>
-            </div>
-          </article>
+          <div id="important-list"></div>
+          <div class="empty-state compact-empty" id="important-empty">
+            <div class="empty-state__icon" aria-hidden="true">!</div>
+            <h3>Checking Gmail…</h3>
+            <p>Important Mail uses bounded retrieved evidence from the secure server.</p>
+          </div>
         </section>
 
         <section class="view" data-view-panel="mail" aria-labelledby="mail-heading" hidden>
@@ -117,15 +105,22 @@
             <span class="notice-card__icon" aria-hidden="true">✓</span>
             <div>
               <h3>Gmail is the active pilot provider</h3>
-              <p>Live credentials stay on the secure server. This browser shell never stores provider OAuth tokens.</p>
+              <p id="gmail-status-text">Checking the secure Gmail connection…</p>
             </div>
           </div>
           <div class="provider-list" aria-label="Provider availability">
-            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Current pilot provider</small></div><span class="availability availability--ready">Pilot ready</span></div>
+            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Current pilot provider</small></div><span class="availability availability--muted" id="gmail-status">Checking</span></div>
             <div class="provider-row"><span class="provider-logo provider-logo--outlook">O</span><div><strong>Outlook / Microsoft 365</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
             <div class="provider-row"><span class="provider-logo provider-logo--yahoo">Y!</span><div><strong>Yahoo</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
             <div class="provider-row"><span class="provider-logo provider-logo--generic">@</span><div><strong>Generic IMAP / SMTP</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
           </div>
+          <div class="mail-list" id="mail-list"></div>
+          <div class="empty-state compact-empty" id="mail-empty">
+            <div class="empty-state__icon empty-state__icon--purple" aria-hidden="true">▱</div>
+            <h3>Checking Gmail…</h3>
+            <p>Mailbox metadata is retrieved only through the secure server.</p>
+          </div>
+          <div class="mail-detail" id="mail-detail" hidden></div>
         </section>
 
         <section class="view" data-view-panel="reminders" aria-labelledby="reminders-heading" hidden>
@@ -156,6 +151,7 @@
               </label>
             </div>
             <button class="primary-button" type="submit">Add reminder</button>
+            <p class="status-line" id="reminder-status" role="status"></p>
           </form>
 
           <div class="summary-strip" aria-label="Reminder summary">
@@ -189,6 +185,7 @@
               <input id="person-context" name="context" maxlength="220" placeholder="Waiting for their reply about…">
             </label>
             <button class="primary-button" type="submit">Add person</button>
+            <p class="status-line" id="people-status" role="status"></p>
           </form>
 
           <div class="record-list" id="people-list" aria-live="polite"></div>
