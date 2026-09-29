@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -67,6 +67,31 @@
         "The client does not import server secrets, session storage or credential-vault code"
       ],
       "evidence": "Implemented server-only SessionStore, environment-backed security configuration, AES-256-GCM CredentialVault, memory and restrictive JSON-file sealed stores, and deterministic security tests. npm test and npm run security:test passed with synthetic values only; no provider adapters or send paths were added."
+    },
+    {
+      "id": "LA-03-02",
+      "section": "LA-03",
+      "title": "Protect the production mailbox API",
+      "passes": true,
+      "blocked": false,
+      "dependencies": [
+        "LA-03-01",
+        "LA-05-02"
+      ],
+      "verification": [
+        "npm test",
+        "npm run security:test",
+        "npm run pilot:api:test",
+        "Production GET /api/pilot/status returns 401 without a valid session"
+      ],
+      "acceptance": [
+        "Every /api/pilot/* request requires a valid server-side session before provider construction or provider I/O",
+        "Missing, malformed, expired or revoked session cookies receive a safe 401 authentication_required response with Cache-Control: no-store",
+        "The production function reads the session signing secret only from the deployment secret manager and fails closed when it is missing or invalid",
+        "Authenticated synthetic requests preserve bounded Status, Mail, Important, Ask and Explain behavior",
+        "No provider credential reaches the browser, no mailbox content is logged or committed, and no outbound send path is added"
+      ],
+      "evidence": "The pilot runtime now denies by default and enters provider route logic only after a server-side authenticator returns a valid session. The Netlify function validates the existing opaque signed vbs_session cookie through SessionStore and fails closed if SESSION_SECRET is absent or invalid. Synthetic pilot API coverage exercises every production route, asserts 401 plus no-store for anonymous requests, and proves zero provider calls before authentication while retaining authenticated bounded behavior. Full CI and the anonymous production status probe are release gates for this checkpoint. OAuth-backed session issuance remains scoped to LA-05-03."
     },
     {
       "id": "LA-04-01",
@@ -142,7 +167,8 @@
       "blocked": false,
       "dependencies": [
         "LA-05-01",
-        "LA-05-02"
+        "LA-05-02",
+        "LA-03-02"
       ],
       "verification": [
         "npm test",
@@ -292,3 +318,4 @@
     "generic_imap_smtp"
   ]
 }
+
