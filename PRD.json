@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -304,6 +304,35 @@
         "The final iPhone pilot must be deployed over HTTPS and manually pass the functional Ask/Mail plus navigation/reminders/people critical path before LA-10 is marked passed"
       ],
       "evidence": "Initial production iPhone UAT failed: navigation worked but the deployed experience remained shell-like and Gmail could not be connected from the product. The latest application-code checkpoint 509f95905cdf0bdf2763899d6b66a92d2e092528 contains the functional PWA/server correction, Netlify TOML repair and configured-provider account-ID fix. Airtable last verified the existing Netlify production deploy at that same application-code checkpoint; subsequent repository changes are documentation/control reconciliation only and deployment parity must be re-read before a release claim. Source inspection shows the active functional dependency is LA-05-03: Gmail OAuth primitives exist, but there is no Connect Gmail UI, no server OAuth start/state/PKCE route, no callback/code-exchange/token-storage journey, and no owner-verified live mailbox connection from the product. LA-10 remains blocked until LA-05-03 passes and the final iPhone critical-path UAT is repeated."
+    },
+    {
+      "id": "COMPOSIO-02",
+      "section": "COMPOSIO",
+      "title": "Gmail bounded read/search through Life Agent",
+      "passes": true,
+      "blocked": false,
+      "dependencies": [
+        "LA-03-02",
+        "LA-05-01",
+        "LA-08-01"
+      ],
+      "verification": [
+        "npm test",
+        "npm run composio:test",
+        "Live Composio GMAIL_GET_PROFILE",
+        "Live bounded GMAIL_FETCH_EMAILS ids-only query",
+        "Live selected-message metadata/full hydration"
+      ],
+      "acceptance": [
+        "Life Agent preserves the existing provider-neutral EmailProvider boundary and uses a Composio-backed Gmail transport rather than exposing raw Composio tools to the browser",
+        "The Composio session allowlist contains only GMAIL_GET_PROFILE, GMAIL_FETCH_EMAILS and GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+        "Search is bounded to at most 20 messages per Composio page, excludes spam/trash, requests IDs only and hydrates only the selected messages",
+        "Metadata hydration discards Composio preview body text and non-essential infrastructure headers before normalization",
+        "Body content is retrieved only for selected messages requested by the existing Ask, Important or Explain flows; attachment content is never fetched",
+        "Netlify selects Composio only when server-side Composio configuration exists and otherwise preserves the current sealed-refresh-token Gmail path",
+        "No send, delete, label-modification or other Gmail write tool is added"
+      ],
+      "evidence": "Implemented on feature/composio-02-bounded-gmail-read. GitHub Actions run 36606408224 (run 122) passed the full npm test suite at a9fd4c2381013d9b9d07923ac197cffb6299460d. Hosted Composio connection life-agent-pilot was ACTIVE for norm@verticalbusinesssolutions.com.au. Live read-only proof passed for GMAIL_GET_PROFILE (79 messages, 48 threads), bounded GMAIL_FETCH_EMAILS with max_results=2 and ids_only=true, metadata-only selected-message hydration, and one selected full-message shape check. No write tool was executed. Production activation remains a separate deployment configuration step requiring the Netlify server to receive its own Composio API credential/user or session binding."
     }
   ],
   "current_pilot": {
