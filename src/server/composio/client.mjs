@@ -102,8 +102,9 @@ export function createComposioClient({
       });
     },
 
-    async createGmailLink({ sessionId, alias = 'life-agent-pilot', callbackUrl } = {}) {
-      const body = { toolkit: 'gmail', alias };
+    async createGmailLink({ sessionId, alias, callbackUrl } = {}) {
+      const body = { toolkit: 'gmail' };
+      if (typeof alias === 'string' && alias.trim()) body.alias = alias.trim();
       if (callbackUrl) body.callback_url = callbackUrl;
       return request(`/api/v3.1/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/link`, {
         method: 'POST',
