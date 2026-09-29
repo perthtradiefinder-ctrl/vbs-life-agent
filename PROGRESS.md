@@ -9,8 +9,8 @@
 - Repository checkpoint: LA-10-01 functional correction and Netlify TOML fix are built on `main` and CI-tested; production still serves the older deploy
 - Current eligible story: none; LA-10-01 remains blocked until the corrected main commit is deployed, server-side Gmail read credentials are configured, and iPhone UAT is repeated
 - Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 remains open after failed iPhone UAT; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: production is live but currently on older commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`
-- Production verification: initial iPhone UAT failed; corrected build not yet production-verified
+- Deployment state: corrected production build is live on Netlify at commit `4a5265eff835e3d7aff9f402f3a5516a6e7956cd`
+- Production verification: corrected build/function deployment verified; live Gmail connection and repeat iPhone UAT pending
 - Provider live tests: Gmail read/search previously passed; Gmail controlled send passed; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-10-01 UAT finding
@@ -75,8 +75,8 @@ No real mailbox fixtures, tokens, passwords or user screenshot contents were com
 
 ## Remaining blockers
 
-1. Netlify must deploy current `main` commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278` (or a later commit containing it). The prior Netlify attempt failed before build because `netlify.toml` contained literal `\\n` text; that TOML defect is now fixed. Current production still reports deploy `6abb031eaf0cce553816388b`.
-2. Netlify currently has no server-side Gmail environment variables configured. For persistent live Gmail read access, the preferred configuration is:
+1. Corrected production deploy is now ready: deploy `6abb146f000fbef8c04aa917`, branch `main`, commit `4a5265eff835e3d7aff9f402f3a5516a6e7956cd`, with one deployed `pilot` server function at `/api/pilot/*`.
+2. Netlify environment-variable audit confirms there are currently zero project environment variables. For persistent live Gmail read access, configure:
    - `GOOGLE_CLIENT_ID`
    - `GOOGLE_CLIENT_SECRET`
    - `GMAIL_REFRESH_TOKEN`
@@ -106,3 +106,8 @@ Trigger a production deploy of the existing `vbs-life-agent` Netlify project fro
 - Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
 - Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
 - GitHub Actions run `36507820978` passed `npm test` after the TOML fix.
+
+- Netlify corrected deploy verified ready: `6abb146f000fbef8c04aa917` at `https://vbs-life-agent.netlify.app`, commit `4a5265eff835e3d7aff9f402f3a5516a6e7956cd`.
+- Netlify reports one deployed `pilot` server function with route `/api/pilot/*`.
+- Netlify deployment secret scan reported no matches.
+- Netlify environment-variable audit returned an empty set; Gmail production runtime is therefore not yet configured.
