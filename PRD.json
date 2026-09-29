@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.1.6",
+  "version": "1.2.0",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -360,13 +360,69 @@
         "Production Mail, Important and Ask use the bounded COMPOSIO-02 provider path and no Gmail write tool is enabled"
       ],
       "evidence": "Production activation passed. Netlify production has COMPOSIO_API_KEY as a secret and COMPOSIO_USER_ID in functions/runtime scope. The tested COMPOSIO-03 branch was merged to main at 77a49b0ed1781c48e68b51416df4896afacacd2d. Netlify production deploy 6abc060ee0b4ac19513a3646 reached READY with the production-only Composio gate enabled; the deploy would fail closed if the Platform API key, session creation, Gmail connection, or returned Gmail profile did not match the configured production user. One pilot function is deployed at /api/pilot/* and Netlify secret scanning reported zero matches across 2,831 files. No Gmail write tool was enabled."
+    },
+    {
+      "id": "COMPOSIO-04A",
+      "section": "COMPOSIO",
+      "title": "Grounded Ask and Explain on live Gmail",
+      "passes": true,
+      "blocked": false,
+      "dependencies": [
+        "COMPOSIO-03"
+      ],
+      "verification": [
+        "iPhone Ask: What needs my attention?",
+        "iPhone Ask: Do I have any invoices due?",
+        "iPhone Ask: How much do I need to pay?",
+        "iPhone Explain on the $125 invoice message",
+        "Every factual answer carries Gmail evidence",
+        "No Gmail modification or send capability used during 04A UAT"
+      ],
+      "acceptance": [
+        "Attention answer is grounded in retrieved Gmail evidence",
+        "Invoice due answer identifies the $125 invoice and 2 October date",
+        "Payment amount answer identifies $125 from the supporting email",
+        "Explain shows sender, action, date, amount, classification and source evidence",
+        "No email is modified or sent"
+      ],
+      "evidence": "Passed by iPhone UAT screenshots on 2026-09-30. The live Gmail test message from Perth Tradie Finder was classified Important, Explain extracted $125 and 2 October, Ask identified the invoice due, Ask returned $125 for the payment amount, and What needs my attention returned the same Gmail evidence. Production deploy 6abc2b03dbad3700080f86ce served commit 65b7bd526da6caea8fd44522a3d39f79da44fa08. Subsequent COMPOSIO-04B branch also filters unrelated payment-search evidence and prefers stronger attention reasons over unread-only wording."
+    },
+    {
+      "id": "COMPOSIO-04B",
+      "section": "COMPOSIO",
+      "title": "Draft Reply, Human Review, Explicit Approval and Composio Send",
+      "passes": false,
+      "blocked": false,
+      "dependencies": [
+        "COMPOSIO-04A"
+      ],
+      "verification": [
+        "Full npm test suite",
+        "Persistent reply workflow safety test",
+        "Composio client draft-create/draft-send contract",
+        "Composio Gmail provider approved-send boundary",
+        "iPhone live prepare/edit/review/approve/send UAT"
+      ],
+      "acceptance": [
+        "Draft reply is prepared server-side from a selected Gmail message without modifying Gmail",
+        "User can edit the reply before review",
+        "Reviewed content is locked until Edit reply is explicitly chosen",
+        "Approval is bound to the exact recipient/body/thread content hash and expires",
+        "Approval alone never sends",
+        "A separate explicit Send approved reply action is required",
+        "Approved send uses Composio GMAIL_CREATE_EMAIL_DRAFT followed by GMAIL_SEND_DRAFT",
+        "Ambiguous send results are never automatically retried",
+        "A successful approval cannot send twice",
+        "No browser-accessible Composio session or secret is exposed"
+      ],
+      "evidence": "Implementation complete on feature/composio-04b-approved-reply. Synthetic CI proves prepare/edit/review/approve/send gating, exact-content hashes, edit invalidation, approval expiry model, success idempotency, ambiguous-send fail-closed behavior, and the Composio draft-create/draft-send provider boundary. Live Gmail write execution has deliberately not been performed by ChatGPT; final iPhone human approval/send UAT is still required."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_gmail_production_active",
-    "note": "Composio Gmail is activated in production behind the existing session-gated Life Agent API. Final user-facing iPhone functional UAT remains a separate LA-10 gate."
+    "status": "composio_04b_implementation_ready_for_live_uat",
+    "note": "COMPOSIO-04A passed live iPhone UAT. COMPOSIO-04B implementation is green in CI and ready for production iPhone prepare/edit/review/approve/send testing. No live Gmail write was executed during build verification."
   },
   "deferred_providers": [
     "outlook",

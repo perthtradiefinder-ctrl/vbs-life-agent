@@ -98,6 +98,124 @@ function connectionMessage(code) {
   return 'Gmail is temporarily unavailable. Check the secure server connection.';
 }
 
+function replyMessage(code) {
+  if (code === 'content_changed') return 'The reply changed after review. Save it and approve the new exact content.';
+  if (code === 'approval_expired') return 'This approval expired. Review and approve the reply again.';
+  if (code === 'explicit_approval_required') return 'Explicit approval is required before sending.';
+  if (code === 'send_ambiguous_reconciliation_required') return 'Send result is uncertain. Life Agent will not retry automatically.';
+  if (code === 'send_failed_new_approval_required') return 'The send failed. Create a new approval before trying again.';
+  if (code === 'reply_workflow_unavailable') return 'Reply workflow is unavailable on the secure server.';
+  return connectionMessage(code);
+}
+
+function replyRecipientLabel(draft) {
+  const recipient = draft?.recipients?.to?.[0];
+  return recipient ? (recipient.name ? `${recipient.name} <${recipient.address}>` : recipient.address) : 'Unknown recipient';
+}
+
+function renderReplyDraft(draft, approval = null) {
+  const existing = mailDetail.querySelector('.reply-review');
+  if (existing) existing.remove();
+
+  const card = document.createElement('section');
+  card.className = 'reply-review';
+  card.dataset.draftId = draft.id;
+  card.dataset.contentHash = draft.contentHash;
+  const primaryRecipient = draft?.recipients?.to?.[0] || {};
+  card.dataset.recipientAddress = primaryRecipient.address || '';
+  card.dataset.recipientName = primaryRecipient.name || '';
+  if (approval?.id) card.dataset.approvalId = approval.id;
+
+  const kicker = document.createElement('p');
+  kicker.className = 'card-kicker';
+  kicker.textContent = draft.state === 'SENT' ? 'Reply sent' : 'Reply review';
+
+  const title = document.createElement('h3');
+  title.textContent = draft.state === 'SENT' ? 'Sent through approved Gmail workflow' : 'Review the exact reply before approval';
+
+  const to = document.createElement('p');
+  to.className = 'reply-review__recipient';
+  to.textContent = 'To: ' + replyRecipientLabel(draft);
+
+  const body = document.createElement('textarea');
+  body.className = 'reply-review__body';
+  body.rows = 7;
+  body.value = draft.body || '';
+  body.dataset.savedBody = draft.body || '';
+  body.setAttribute('aria-label', 'Reply body');
+  body.disabled = ['REVIEW_REQUIRED', 'APPROVED', 'SENDING', 'SENT'].includes(draft.state);
+
+  const status = document.createElement('p');
+  status.className = 'status-line reply-review__status';
+  status.textContent = draft.state === 'REVIEW_REQUIRED'
+    ? 'Review created. Approve only if the recipient and reply text are correct.'
+    : draft.state === 'APPROVED'
+      ? 'Exact draft approved. Sending still requires the final Send button.'
+      : draft.state === 'SENT'
+        ? 'Reply sent. This approval cannot be reused.'
+        : 'This draft exists only in Life Agent until explicit approval.';
+
+  const actions = document.createElement('div');
+  actions.className = 'reply-review__actions';
+
+  if (draft.state === 'DRAFTED') {
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'secondary-button';
+    save.textContent = 'Save edit';
+    save.dataset.replyAction = 'save';
+
+    const review = document.createElement('button');
+    review.type = 'button';
+    review.className = 'primary-button';
+    review.textContent = 'Review exact draft';
+    review.dataset.replyAction = 'review';
+    actions.append(save, review);
+  }
+
+  if (draft.state === 'REVIEW_REQUIRED' && approval) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary-button';
+    edit.textContent = 'Edit reply';
+    edit.dataset.replyAction = 'enable-edit';
+
+    const approve = document.createElement('button');
+    approve.type = 'button';
+    approve.className = 'primary-button';
+    approve.textContent = 'Approve exact draft';
+    approve.dataset.replyAction = 'approve';
+    actions.append(edit, approve);
+  }
+
+  if (draft.state === 'APPROVED' && approval) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary-button';
+    edit.textContent = 'Edit again';
+    edit.dataset.replyAction = 'enable-edit';
+
+    const send = document.createElement('button');
+    send.type = 'button';
+    send.className = 'primary-button reply-review__send';
+    send.textContent = 'Send approved reply';
+    send.dataset.replyAction = 'send';
+    actions.append(edit, send);
+  }
+
+  card.append(kicker, title, to, body, status, actions);
+  mailDetail.append(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function prepareReply(messageId) {
+  const result = await api('/reply/prepare', {
+    method: 'POST',
+    body: JSON.stringify({ messageId })
+  });
+  renderReplyDraft(result.draft);
+}
+
 async function loadStatus() {
   try {
     const status = await api('/status');
@@ -221,7 +339,13 @@ async function showExplanation(messageId) {
       result.evidence?.timestamp ? new Date(result.evidence.timestamp).toLocaleString('en-AU') : ''
     ].filter(Boolean).join(' · ');
 
-    mailDetail.append(heading, summary, facts, evidence);
+    const reply = document.createElement('button');
+    reply.type = 'button';
+    reply.className = 'primary-button mail-detail__reply';
+    reply.textContent = 'Draft reply';
+    reply.dataset.replyMessageId = messageId;
+
+    mailDetail.append(heading, summary, facts, evidence, reply);
     mailDetail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
     mailDetail.replaceChildren();
@@ -382,6 +506,123 @@ importantList.addEventListener('click', async (event) => {
   if (!button) return;
   selectView('mail');
   await showExplanation(button.dataset.messageId);
+});
+
+mailDetail.addEventListener('click', async (event) => {
+  const draftReply = event.target.closest('[data-reply-message-id]');
+  if (draftReply) {
+    draftReply.disabled = true;
+    try {
+      await prepareReply(draftReply.dataset.replyMessageId);
+    } catch (error) {
+      const message = document.createElement('p');
+      message.className = 'status-line';
+      message.textContent = replyMessage(error.code);
+      mailDetail.append(message);
+    } finally {
+      draftReply.disabled = false;
+    }
+    return;
+  }
+
+  const action = event.target.closest('[data-reply-action]');
+  if (!action) return;
+  const card = action.closest('.reply-review');
+  const textarea = card?.querySelector('.reply-review__body');
+  const status = card?.querySelector('.reply-review__status');
+  if (!card || !textarea || !status) return;
+
+  if (action.dataset.replyAction === 'enable-edit') {
+    textarea.disabled = false;
+    textarea.focus();
+    status.textContent = 'Editing invalidates the current approval once you save.';
+    action.closest('.reply-review__actions')?.replaceChildren((() => {
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'secondary-button';
+      save.textContent = 'Save edit';
+      save.dataset.replyAction = 'save';
+      return save;
+    })(), (() => {
+      const review = document.createElement('button');
+      review.type = 'button';
+      review.className = 'primary-button';
+      review.textContent = 'Review new draft';
+      review.dataset.replyAction = 'review';
+      return review;
+    })());
+    return;
+  }
+
+  action.disabled = true;
+  try {
+    if (action.dataset.replyAction === 'save') {
+      const result = await api('/reply/edit', {
+        method: 'POST',
+        body: JSON.stringify({ draftId: card.dataset.draftId, body: textarea.value })
+      });
+      renderReplyDraft(result.draft);
+      return;
+    }
+
+    if (action.dataset.replyAction === 'review') {
+      let draftId = card.dataset.draftId;
+      let draft = null;
+      if (textarea.value !== textarea.dataset.savedBody) {
+        const edited = await api('/reply/edit', {
+          method: 'POST',
+          body: JSON.stringify({ draftId, body: textarea.value })
+        });
+        draft = edited.draft;
+        draftId = draft.id;
+      }
+      const result = await api('/reply/review', {
+        method: 'POST',
+        body: JSON.stringify({ draftId })
+      });
+      renderReplyDraft(result.draft, result.approval);
+      return;
+    }
+
+    if (action.dataset.replyAction === 'approve') {
+      const result = await api('/reply/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          approvalId: card.dataset.approvalId,
+          contentHash: card.dataset.contentHash
+        })
+      });
+      renderReplyDraft(result.draft, result.approval);
+      return;
+    }
+
+    if (action.dataset.replyAction === 'send') {
+      const confirmed = window.confirm('Send this exact approved reply now? This action is immediate.');
+      if (!confirmed) return;
+      const result = await api('/reply/send', {
+        method: 'POST',
+        body: JSON.stringify({ approvalId: card.dataset.approvalId })
+      });
+      const sentDraft = {
+        id: card.dataset.draftId,
+        recipients: {
+          to: [{
+            name: card.dataset.recipientName || '',
+            address: card.dataset.recipientAddress || ''
+          }]
+        },
+        body: textarea.value,
+        contentHash: card.dataset.contentHash,
+        state: result.approval.state
+      };
+      renderReplyDraft(sentDraft, result.approval);
+      return;
+    }
+  } catch (error) {
+    status.textContent = replyMessage(error.code);
+  } finally {
+    action.disabled = false;
+  }
 });
 
 function openDatabase() {

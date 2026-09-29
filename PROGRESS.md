@@ -1,5 +1,27 @@
 # Progress
 
+## COMPOSIO-04A / 04B Gmail intelligence and approved replies
+
+**COMPOSIO-04A — PASSED by live iPhone UAT.**
+
+- Ask correctly answered `What needs my attention?`, `Do I have any invoices due?`, and `How much do I need to pay?` from live Gmail evidence.
+- The Perth Tradie Finder test message produced the expected `$125` and `2 October` facts.
+- Explain displayed sender, action, date, amount, finance classification and source-email evidence.
+- No Gmail write was executed during 04A.
+- Follow-up quality fix filters unrelated payment-search evidence and prefers action/date/payment reasons over unread-only wording.
+
+**COMPOSIO-04B — IMPLEMENTATION COMPLETE; LIVE SEND UAT PENDING.**
+
+- A selected message can prepare a server-side reply draft without creating or modifying Gmail content.
+- Draft body can be edited before review.
+- Review locks the exact saved content; choosing Edit invalidates the active approval after save.
+- Explicit approval is bound to the exact recipient/body/thread hash and does not send.
+- A separate `Send approved reply` action is required, with an additional browser confirmation.
+- Only after approval does the Gmail provider call Composio `GMAIL_CREATE_EMAIL_DRAFT` followed by `GMAIL_SEND_DRAFT`.
+- Successful send state is idempotent; ambiguous outcomes fail closed and are not auto-retried.
+- Reply workflow records persist in Netlify Blobs; approval signing material is derived server-side and never exposed to the browser.
+- Full CI is green; no live Gmail write was executed during implementation testing.
+
 ## COMPOSIO-03 Netlify activation
 
 Status: **PASSED in production.**
@@ -53,7 +75,7 @@ Production activation still requires the existing Netlify server to receive its 
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current directed story: COMPOSIO-03 — Activate Composio Gmail on Netlify — PASSED in production; next gate is final LA-10 iPhone functional UAT
+- Current directed story: COMPOSIO-04B — Draft Reply / Human Review / Explicit Approval / Composio Send — implementation green; live iPhone send UAT pending
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending

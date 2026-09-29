@@ -985,3 +985,60 @@ button:disabled {
     padding-top: 2px;
   }
 }
+
+
+/* COMPOSIO-04B reply review + approval */
+.mail-detail__reply {
+  margin-top: 14px;
+}
+
+.reply-review {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.reply-review h3 {
+  margin: 4px 0 8px;
+}
+
+.reply-review__recipient {
+  margin-bottom: 10px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.reply-review__body {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.reply-review__body:disabled {
+  background: #f4f1ed;
+  color: var(--muted);
+  opacity: 1;
+}
+
+.reply-review__status {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+
+.reply-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reply-review__send {
+  background: var(--purple);
+}

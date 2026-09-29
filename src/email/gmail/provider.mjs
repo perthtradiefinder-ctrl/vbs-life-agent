@@ -424,9 +424,22 @@ export class GmailEmailProvider extends EmailProvider {
       throw error;
     }
 
-    const payload = { raw: buildRawMessage(content) };
-    if (content.threadId) payload.threadId = this.#resolveProviderId(content.threadId, 'thread_gmail', this.#threadIds);
-    const response = await this.#request('sendApprovedDraft', '/messages/send', {}, { method: 'POST', body: payload });
+    let response;
+    if (typeof this.#transport.sendApprovedDraft === 'function') {
+      if (content.recipients.to.length !== 1 || content.recipients.cc.length !== 0 || content.recipients.bcc.length !== 0) {
+        throw new EmailProviderError('not_supported', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+      }
+      response = await this.#transport.sendApprovedDraft({
+        recipientEmail: content.recipients.to[0].address,
+        body: content.body,
+        threadId: content.threadId ? this.#resolveProviderId(content.threadId, 'thread_gmail', this.#threadIds) : null,
+        traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' })
+      });
+    } else {
+      const payload = { raw: buildRawMessage(content) };
+      if (content.threadId) payload.threadId = this.#resolveProviderId(content.threadId, 'thread_gmail', this.#threadIds);
+      response = await this.#request('sendApprovedDraft', '/messages/send', {}, { method: 'POST', body: payload });
+    }
     if (!response || typeof response.id !== 'string' || response.id.length === 0) {
       throw new EmailProviderError('unknown', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'message' }) });
     }

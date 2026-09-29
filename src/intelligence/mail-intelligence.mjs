@@ -369,12 +369,16 @@ export class MailIntelligence {
     }));
 
     const cite = (index) => evidence[index]?.citation || '';
+    let selectedIndexes = analyses.map((_, index) => index);
     let answer;
 
     if (plan.intent === 'attention') {
       const lines = analyses.map((analysis, index) => {
         const subject = analysis.evidence.subject || '(no subject)';
-        const reason = analysis.importance.reasons[0] || analysis.summary || 'Review recommended.';
+        const reason = analysis.importance.reasons.find((candidate) => candidate !== 'Unread message.')
+          || analysis.importance.reasons[0]
+          || analysis.summary
+          || 'Review recommended.';
         return `${cite(index)} “${subject}” — ${reason}`;
       });
       const citations = evidence.map((item) => item.citation).join(', ');
@@ -394,6 +398,7 @@ export class MailIntelligence {
           evidence: []
         };
       }
+      selectedIndexes = invoiceMatches.map(({ index }) => index);
       answer = invoiceMatches.map(({ analysis, index }) => {
         const subject = analysis.evidence.subject || '(no subject)';
         const amount = analysis.amounts[0] ? ` Amount: ${analysis.amounts[0]}.` : '';
@@ -415,6 +420,7 @@ export class MailIntelligence {
           evidence: []
         };
       }
+      selectedIndexes = amountMatches.map(({ index }) => index);
       answer = amountMatches.map(({ analysis, index }) => {
         const subject = analysis.evidence.subject || '(no subject)';
         return `${cite(index)} I found ${analysis.amounts.join(', ')} in “${subject}”.`;
@@ -434,17 +440,21 @@ export class MailIntelligence {
       grounded: true,
       status: 'grounded',
       answer,
-      evidence,
-      findings: analyses.map((analysis, index) => ({
-        evidenceId: analysis.evidence.evidenceId,
-        citation: cite(index),
-        classification: analysis.classification,
-        actions: analysis.actions,
-        dates: analysis.dates,
-        amounts: analysis.amounts,
-        suspiciousIndicators: analysis.suspiciousIndicators,
-        suspiciousVerdict: analysis.suspiciousVerdict,
-        importance: analysis.importance
-      }))
+      evidence: evidence.filter((_, index) => selectedIndexes.includes(index)),
+      findings: analyses
+        .map((analysis, index) => ({
+          index,
+          evidenceId: analysis.evidence.evidenceId,
+          citation: cite(index),
+          classification: analysis.classification,
+          actions: analysis.actions,
+          dates: analysis.dates,
+          amounts: analysis.amounts,
+          suspiciousIndicators: analysis.suspiciousIndicators,
+          suspiciousVerdict: analysis.suspiciousVerdict,
+          importance: analysis.importance
+        }))
+        .filter((finding) => selectedIndexes.includes(finding.index))
+        .map(({ index: _index, ...finding }) => finding)
     };
   }}
