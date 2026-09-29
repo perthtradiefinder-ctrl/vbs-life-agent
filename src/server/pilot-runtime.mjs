@@ -123,15 +123,21 @@ export async function handlePilotRequest(request, {
   providerMode = null,
   accountId = ACCOUNT_ID,
   authenticate = null,
-  oauth = null
+  oauth = null,
+  connectionFlow = null
 } = {}) {
   try {
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
 
-    if (route === 'oauth/start' && request.method === 'GET') {
-      if (!oauth || typeof oauth.start !== 'function') return json({ error: 'oauth_unavailable' }, 503);
-      return oauth.start(request);
+    if ((route === 'connect/start' || route === 'oauth/start') && request.method === 'GET') {
+      if (connectionFlow && typeof connectionFlow.start === 'function') return connectionFlow.start(request);
+      if (oauth && typeof oauth.start === 'function') return oauth.start(request);
+      return json({ error: 'connection_unavailable' }, 503);
+    }
+    if (route === 'connect/callback' && request.method === 'GET') {
+      if (!connectionFlow || typeof connectionFlow.callback !== 'function') return json({ error: 'connection_unavailable' }, 503);
+      return connectionFlow.callback(request);
     }
     if (route === 'oauth/callback' && request.method === 'GET') {
       if (!oauth || typeof oauth.callback !== 'function') return json({ error: 'oauth_unavailable' }, 503);
@@ -141,9 +147,10 @@ export async function handlePilotRequest(request, {
     const session = await readAuthenticatedSession(request, authenticate);
     if (!session) return json({ error: 'authentication_required' }, 401);
 
-    if (route === 'oauth/disconnect' && request.method === 'POST') {
-      if (!oauth || typeof oauth.disconnect !== 'function') return json({ error: 'oauth_unavailable' }, 503);
-      return oauth.disconnect(request, session);
+    if ((route === 'connect/disconnect' || route === 'oauth/disconnect') && request.method === 'POST') {
+      if (connectionFlow && typeof connectionFlow.disconnect === 'function') return connectionFlow.disconnect(request, session);
+      if (oauth && typeof oauth.disconnect === 'function') return oauth.disconnect(request, session);
+      return json({ error: 'connection_unavailable' }, 503);
     }
 
     const provider = injectedProvider || (typeof getProvider === 'function'

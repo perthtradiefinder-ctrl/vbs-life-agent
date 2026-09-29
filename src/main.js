@@ -87,6 +87,7 @@ async function loadStatus() {
     gmailStatusText.textContent = status.message;
     gmailConnect.hidden = pilotConnected;
     gmailDisconnect.hidden = !pilotConnected;
+    gmailDisconnect.textContent = status.credentialMode === 'composio_session' ? 'Sign out' : 'Disconnect Gmail';
     if (pilotConnected) {
       loadImportant();
       loadMail();
@@ -106,18 +107,20 @@ async function loadStatus() {
 gmailConnect.addEventListener('click', () => {
   gmailConnect.disabled = true;
   gmailStatusText.textContent = 'Opening Google’s secure consent screen…';
-  window.location.assign(API_BASE + '/oauth/start');
+  window.location.assign(API_BASE + '/connect/start');
 });
 
 gmailDisconnect.addEventListener('click', async () => {
   gmailDisconnect.disabled = true;
   gmailStatusText.textContent = 'Disconnecting Gmail…';
   try {
-    await api('/oauth/disconnect', { method: 'POST', body: '{}' });
+    const result = await api('/connect/disconnect', { method: 'POST', body: '{}' });
     pilotConnected = false;
     gmailStatus.textContent = 'Disconnected';
     gmailStatus.className = 'availability availability--muted';
-    gmailStatusText.textContent = 'Gmail is disconnected. Local reminders and people were not changed.';
+    gmailStatusText.textContent = result.connectionRetained
+      ? 'Signed out of Life Agent. Gmail remains connected securely in Composio.'
+      : 'Gmail is disconnected. Local reminders and people were not changed.';
     gmailConnect.hidden = false;
     gmailDisconnect.hidden = true;
     importantList.replaceChildren();

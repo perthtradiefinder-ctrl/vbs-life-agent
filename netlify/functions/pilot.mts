@@ -2,13 +2,16 @@ import { timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { GmailOAuthFlow } from '../../src/server/gmail-oauth-flow.mjs';
 import { createComposioClient } from '../../src/server/composio/client.mjs';
+import { ComposioConnectFlow } from '../../src/server/composio-connect-flow.mjs';
 import { createPilotProvider, handlePilotRequest } from '../../src/server/pilot-runtime.mjs';
 import { AsyncCredentialVault } from '../../src/server/security/credential-vault.mjs';
 import { loadServerSecurityConfig } from '../../src/server/security/config.mjs';
 import { AsyncSessionStore } from '../../src/server/security/session-store.mjs';
 
 type Services = {
-  oauth: GmailOAuthFlow;
+  oauth: GmailOAuthFlow | null;
+  connectionFlow: ComposioConnectFlow | null;
+  sessionStore: AsyncSessionStore;
   bootstrapRefreshToken: string;
   composioClient: ReturnType<typeof createComposioClient> | null;
   composioSessionProvider: (() => Promise<string>) | null;
@@ -30,6 +33,7 @@ function readEnv() {
     COMPOSIO_USER_ID: Netlify.env.get('COMPOSIO_USER_ID') || '',
     COMPOSIO_SESSION_ID: Netlify.env.get('COMPOSIO_SESSION_ID') || '',
     COMPOSIO_API_BASE_URL: Netlify.env.get('COMPOSIO_API_BASE_URL') || '',
+    COMPOSIO_CONNECT_CALLBACK_URI: Netlify.env.get('COMPOSIO_CONNECT_CALLBACK_URI') || '',
     COMPOSIO_DIAGNOSTIC_KEY: Netlify.env.get('COMPOSIO_DIAGNOSTIC_KEY') || ''
   };
 }
@@ -53,7 +57,8 @@ function getServices(env: ReturnType<typeof readEnv>) {
     env.COMPOSIO_API_KEY,
     env.COMPOSIO_USER_ID,
     env.COMPOSIO_SESSION_ID,
-    env.COMPOSIO_API_BASE_URL
+    env.COMPOSIO_API_BASE_URL,
+    env.COMPOSIO_CONNECT_CALLBACK_URI
   ].join('\u0000');
   if (services && configuredServicesKey === nextKey) return services;
 
@@ -67,15 +72,18 @@ function getServices(env: ReturnType<typeof readEnv>) {
       secret: security.sessionSecret,
       store: blobJsonStore('vbs-life-agent-sessions')
     });
-    const oauth = new GmailOAuthFlow({
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-      redirectUri: env.GMAIL_OAUTH_REDIRECT_URI,
-      credentialVault,
-      sessionStore,
-      stateSecret: security.sessionSecret,
-      fetchImpl: fetch
-    });
+    let oauth: GmailOAuthFlow | null = null;
+    if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_OAUTH_REDIRECT_URI) {
+      oauth = new GmailOAuthFlow({
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri: env.GMAIL_OAUTH_REDIRECT_URI,
+        credentialVault,
+        sessionStore,
+        stateSecret: security.sessionSecret,
+        fetchImpl: fetch
+      });
+    }
 
     let composioClient: ReturnType<typeof createComposioClient> | null = null;
     let composioSessionProvider: (() => Promise<string>) | null = null;
@@ -98,8 +106,23 @@ function getServices(env: ReturnType<typeof readEnv>) {
       };
     }
 
+    let connectionFlow: ComposioConnectFlow | null = null;
+    if (composioClient && env.COMPOSIO_USER_ID && env.COMPOSIO_CONNECT_CALLBACK_URI) {
+      connectionFlow = new ComposioConnectFlow({
+        client: composioClient,
+        userId: env.COMPOSIO_USER_ID,
+        expectedEmail: env.COMPOSIO_USER_ID,
+        callbackUrl: env.COMPOSIO_CONNECT_CALLBACK_URI,
+        credentialVault,
+        sessionStore,
+        stateSecret: security.sessionSecret
+      });
+    }
+
     services = {
       oauth,
+      connectionFlow,
+      sessionStore,
       bootstrapRefreshToken: env.GMAIL_REFRESH_TOKEN,
       composioClient,
       composioSessionProvider
@@ -326,19 +349,27 @@ export default async (request: Request) => {
     return runComposioDiagnostic(configured, env);
   }
 
-  try {
-    await configured.oauth.initializeBootstrap({ refreshToken: configured.bootstrapRefreshToken });
-  } catch {
-    if (route.includes('/oauth/')) return setupUnavailable();
+  if (!configured.connectionFlow && configured.oauth) {
+    try {
+      await configured.oauth.initializeBootstrap({ refreshToken: configured.bootstrapRefreshToken });
+    } catch {
+      if (route.includes('/oauth/')) return setupUnavailable();
+    }
   }
 
-  const useComposio = Boolean(configured.composioClient && configured.composioSessionProvider);
+  const useComposio = Boolean(configured.composioClient && configured.composioSessionProvider && configured.connectionFlow);
+  const authenticate = configured.connectionFlow
+    ? (candidate: Request) => configured.connectionFlow!.authenticate(candidate)
+    : configured.oauth
+      ? (candidate: Request) => configured.oauth!.authenticate(candidate)
+      : null;
 
   return handlePilotRequest(request, {
     env,
     fetchImpl: fetch,
-    authenticate: (candidate: Request) => configured.oauth.authenticate(candidate),
+    authenticate,
     oauth: configured.oauth,
+    connectionFlow: configured.connectionFlow,
     providerMode: useComposio ? 'composio_session' : 'sealed_refresh_token',
     getProvider: async () => {
       if (configured.composioClient && configured.composioSessionProvider) {
