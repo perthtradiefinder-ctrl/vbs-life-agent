@@ -6,11 +6,11 @@
 - Commercial readiness: 30% (unchanged pending completed production Gmail connection and final UAT)
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API is session-gated, but account connection and session issuance are not yet production-verified
-- Repository checkpoint: LA-03-02 adds a fail-closed session gate in front of every `/api/pilot/*` route; Gmail OAuth helper primitives exist, but the product-level connection and session-issuance journey is not wired
+- Repository checkpoint: application-code commit `02fe437af34797f9db79f1bdef4f04179616a353` adds the LA-03-02 fail-closed session gate in front of every `/api/pilot/*` route; Gmail OAuth helper primitives exist, but the product-level connection and session-issuance journey is not wired
 - Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow and issue the authenticated owner session
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: the LA-03-02 checkpoint is release-gated on a ready Netlify deploy plus an anonymous production probe returning `401 authentication_required`; deployment identifiers are recorded in the release handoff
-- Production verification: API containment is the LA-03-02 production gate. Product connection/UAT remains NOT PASSED because OAuth-backed session issuance and the in-app Gmail connection journey are not yet implemented
+- Deployment state: Netlify production deploy `6abbb80ab7a03141b53fecf1` is ready from the reconstructed private-source snapshot at application-code commit `02fe437af34797f9db79f1bdef4f04179616a353`; deployment secret scan reported no matches
+- Production verification: LA-03-02 API containment PASSED. Anonymous Status, Mail, Important, Ask and Explain probes each returned exactly `401 authentication_required`. Product connection/UAT remains NOT PASSED because OAuth-backed session issuance and the in-app Gmail connection journey are not yet implemented
 - Provider live tests: Gmail read/search and controlled send have prior bounded live evidence; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-03-02 mailbox API containment
@@ -23,6 +23,13 @@ The production mailbox boundary now:
 - Fails closed when `SESSION_SECRET` is absent or invalid.
 - Covers Status, Mail, Important, Ask and Explain with synthetic denial tests that assert no provider method is reached.
 - Preserves bounded authenticated behavior and adds no provider-specific application branch or outbound send path.
+
+Verification evidence:
+
+- GitHub Actions run `36571899454` passed the full `npm test` suite.
+- A reconstructed exact source snapshot also passed `npm test` and `npm run build` before upload.
+- Netlify deploy `6abbb80ab7a03141b53fecf1` is `ready`, includes one `pilot` function at `/api/pilot/*`, and reported no secret-scan matches.
+- Anonymous production probes for Status, Mail, Important, Ask and Explain each returned exactly `401 authentication_required`; the Status response also carried `Cache-Control: no-store`.
 
 OAuth-backed session creation is deliberately not part of LA-03-02. LA-05-03 must issue the owner session after validated OAuth state/PKCE and server-side token exchange.
 
@@ -115,7 +122,7 @@ Implement **LA-05-03** in the existing `perthtradiefinder-ctrl/vbs-life-agent` r
 | 2026-09-29 | Built LA-10 functional correction | Main commit `bab305a5...`; CI run `36504129196` passed full functional/security suite |
 | 2026-09-29 | Corrected configured-provider account ID and added regression coverage | `npm test`, `npm run pilot:check` and `npm run build` passed |
 | 2026-09-29 | Reconciled the production blocker to missing product-level Gmail OAuth connection flow | Source inspection at main `509f959...`: OAuth helpers exist, but UI/start/callback/sealed account-connection path is not wired; LA-05-03 is now current |
-| 2026-09-29 | Protected the production mailbox API | LA-03-02 fail-closed session gate denies anonymous access before provider I/O; authenticated bounded behavior remains covered |
+| 2026-09-29 | Protected the production mailbox API | LA-03-02 application commit `02fe437...`; CI run `36571899454` passed; Netlify deploy `6abbb80...` ready; all five anonymous production probes returned `401 authentication_required` |
 
 - Netlify parse failure reproduced from owner log: invalid TOML caused by literal `\\n` characters in `netlify.toml`.
 - Fixed `netlify.toml` with real line breaks on commit `cc1e9222fdccb3d32eba8a161c3d6e9bd868f278`.
