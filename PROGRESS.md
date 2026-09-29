@@ -6,10 +6,10 @@
 - Commercial readiness: 30% (unchanged pending completed production Gmail connection and final UAT)
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; account connection is not yet production-verified
-- Repository checkpoint: current main source is `509f95905cdf0bdf2763899d6b66a92d2e092528`; Gmail OAuth helper primitives exist, but the product-level connection journey is not wired
+- Repository checkpoint: latest application-code checkpoint is `509f95905cdf0bdf2763899d6b66a92d2e092528`; later main commits reconcile PRD/progress only. Gmail OAuth helper primitives exist, but the product-level connection journey is not wired
 - Current eligible story: LA-05-03 — complete production Gmail OAuth connection flow
 - Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: Airtable's current hosting record reports Netlify production deploy `6abb300fa756cf92bfcb2365` ready from branch `main` commit `509f95905cdf0bdf2763899d6b66a92d2e092528`, matching GitHub main
+- Deployment state: Airtable last verified Netlify production deploy `6abb300fa756cf92bfcb2365` ready from application-code checkpoint `509f95905cdf0bdf2763899d6b66a92d2e092528`. Later repository commits are documentation/control updates; exact deployment parity must be re-read before any release claim
 - Production verification: NOT PASSED. Owner UAT confirms Gmail cannot be connected from the product; no live mailbox connection is currently accepted as production-verified
 - Provider live tests: Gmail read/search and controlled send have prior bounded live evidence; Outlook and IMAP/Yahoo remain deferred
 
