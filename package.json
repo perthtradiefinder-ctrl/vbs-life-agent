@@ -16,7 +16,7 @@
     "oauth:test": "node scripts/oauth-flow-test.mjs",
     "pilot:api:test": "node scripts/pilot-api-test.mjs",
     "pilot:check": "node scripts/pilot-check.mjs",
-    "composio:test": "node scripts/composio-client-test.mjs && node scripts/composio-gmail-provider-test.mjs",
+    "composio:test": "node scripts/composio-client-test.mjs && node scripts/composio-gmail-provider-test.mjs && node scripts/composio-connect-flow-test.mjs",
     "composio:connect:gmail": "node scripts/composio-connect-gmail.mjs",
     "composio:smoke:gmail": "node scripts/composio-gmail-smoke.mjs",
     "site:build": "node scripts/build-static.mjs",
