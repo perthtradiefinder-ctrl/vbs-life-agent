@@ -4,9 +4,11 @@ import {
   GmailApiTransport,
   GmailEmailProvider,
   GMAIL_READONLY_SCOPE,
+  GMAIL_SEND_SCOPE,
   refreshGmailAccessToken
 } from '../email/gmail/index.mjs';
 import { MailIntelligence } from '../intelligence/index.mjs';
+import { ApprovalError } from '../approval/service.mjs';
 
 const ACCOUNT_ID = 'account_gmail_pilot';
 
@@ -21,6 +23,19 @@ function json(payload, status = 200) {
 }
 
 function safeError(error) {
+  if (error instanceof ApprovalError) {
+    const status = [
+      'content_changed',
+      'explicit_approval_required',
+      'approval_not_reviewable',
+      'draft_not_editable',
+      'draft_not_reviewable'
+    ].includes(error.code) ? 409
+      : ['draft_not_found', 'approval_not_found'].includes(error.code) ? 404
+      : error.code === 'approval_expired' ? 410
+      : 400;
+    return json({ error: error.code }, status);
+  }
   if (error instanceof EmailProviderError) {
     if (error.category === 'unauthorized') return json({ error: 'gmail_authorization_required' }, 401);
     if (error.category === 'forbidden') return json({ error: 'gmail_read_scope_required' }, 403);
@@ -45,13 +60,15 @@ export function createPilotProvider({
   fetchImpl = globalThis.fetch,
   composioClient = null,
   composioSessionId = null,
-  composioSessionProvider = null
+  composioSessionProvider = null,
+  approvalAuthority = null
 } = {}) {
   if (composioClient && (composioSessionId || composioSessionProvider)) {
     return new GmailEmailProvider({
       accountId: ACCOUNT_ID,
       displayLabel: env?.GMAIL_TEST_ACCOUNT_LABEL || 'Connected Gmail account',
-      scopes: [GMAIL_READONLY_SCOPE],
+      scopes: approvalAuthority ? [GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE] : [GMAIL_READONLY_SCOPE],
+      approvalAuthority,
       transport: new ComposioGmailTransport({
         client: composioClient,
         sessionId: composioSessionId,
@@ -121,7 +138,8 @@ export async function handlePilotRequest(request, {
   accountId = ACCOUNT_ID,
   authenticate = null,
   oauth = null,
-  connectionFlow = null
+  connectionFlow = null,
+  replyWorkflow = null
 } = {}) {
   try {
     const url = new URL(request.url);
@@ -221,6 +239,51 @@ export async function handlePilotRequest(request, {
       if (!messageId || messageId.length > 180) throw new EmailProviderError('invalid_request');
       const intelligence = new MailIntelligence({ provider });
       return json(await intelligence.explainMessage({ accountId, messageId }));
+    }
+
+    if (route === 'reply/prepare' && request.method === 'POST') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const raw = await request.text();
+      if (raw.length > 2000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      return json({ draft: await replyWorkflow.prepare({ messageId: body.messageId }) });
+    }
+
+    if (route === 'reply/edit' && request.method === 'POST') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const raw = await request.text();
+      if (raw.length > 120000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      return json({ draft: await replyWorkflow.edit({ draftId: body.draftId, body: body.body }) });
+    }
+
+    if (route === 'reply/review' && request.method === 'POST') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const raw = await request.text();
+      if (raw.length > 2000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      return json(await replyWorkflow.requestReview({ draftId: body.draftId }));
+    }
+
+    if (route === 'reply/approve' && request.method === 'POST') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const raw = await request.text();
+      if (raw.length > 3000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      return json(await replyWorkflow.approve({ approvalId: body.approvalId, contentHash: body.contentHash }));
+    }
+
+    if (route === 'reply/send' && request.method === 'POST') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const raw = await request.text();
+      if (raw.length > 2000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      return json({ approval: await replyWorkflow.send({ approvalId: body.approvalId }) });
     }
 
     return json({ error: 'not_found' }, 404);
