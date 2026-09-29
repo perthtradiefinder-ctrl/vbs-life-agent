@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { GmailOAuthFlow } from '../../src/server/gmail-oauth-flow.mjs';
 import { createComposioClient } from '../../src/server/composio/client.mjs';
@@ -28,7 +29,8 @@ function readEnv() {
     COMPOSIO_API_KEY: Netlify.env.get('COMPOSIO_API_KEY') || '',
     COMPOSIO_USER_ID: Netlify.env.get('COMPOSIO_USER_ID') || '',
     COMPOSIO_SESSION_ID: Netlify.env.get('COMPOSIO_SESSION_ID') || '',
-    COMPOSIO_API_BASE_URL: Netlify.env.get('COMPOSIO_API_BASE_URL') || ''
+    COMPOSIO_API_BASE_URL: Netlify.env.get('COMPOSIO_API_BASE_URL') || '',
+    COMPOSIO_DIAGNOSTIC_KEY: Netlify.env.get('COMPOSIO_DIAGNOSTIC_KEY') || ''
   };
 }
 
@@ -118,6 +120,88 @@ function setupUnavailable() {
   });
 }
 
+function diagnosticDenied() {
+  return new Response(null, {
+    status: 404,
+    headers: { 'cache-control': 'no-store' }
+  });
+}
+
+function secureEquals(left: string, right: string) {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function runComposioDiagnostic(configured: Services, env: ReturnType<typeof readEnv>) {
+  if (!configured.composioClient || !configured.composioSessionProvider) {
+    return new Response(JSON.stringify({ status: 'unavailable' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
+
+  try {
+    const provider = createPilotProvider({
+      env: { GMAIL_TEST_ACCOUNT_LABEL: env.GMAIL_TEST_ACCOUNT_LABEL },
+      composioClient: configured.composioClient,
+      composioSessionProvider: configured.composioSessionProvider,
+      fetchImpl: fetch
+    });
+    if (!provider) throw new Error('provider unavailable');
+
+    const authenticate = async () => ({ userId: 'composio-production-diagnostic' });
+    const base = 'https://diagnostic.invalid/api/pilot';
+    const invoke = (path: string, init: RequestInit = {}) => handlePilotRequest(
+      new Request(base + path, init),
+      { provider, authenticate, providerMode: 'composio_session' }
+    );
+
+    const statusResponse = await invoke('/status');
+    const statusBody = await statusResponse.json();
+
+    const mailResponse = await invoke('/mail');
+    const mailBody = await mailResponse.json();
+
+    const importantResponse = await invoke('/important');
+    const importantBody = await importantResponse.json();
+
+    const askResponse = await invoke('/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question: 'What important email needs action?' })
+    });
+    const askBody = await askResponse.json();
+
+    const result = {
+      status: 'ok',
+      providerMode: statusBody?.credentialMode === 'composio_session' ? 'composio_session' : 'unexpected',
+      routes: {
+        status: statusResponse.status === 200 && statusBody?.status === 'connected',
+        mail: mailResponse.status === 200 && Array.isArray(mailBody?.items),
+        important: importantResponse.status === 200 && Array.isArray(importantBody?.items),
+        ask: askResponse.status === 200 && typeof askBody?.grounded === 'boolean'
+      },
+      counts: {
+        mail: Array.isArray(mailBody?.items) ? mailBody.items.length : 0,
+        important: Array.isArray(importantBody?.items) ? importantBody.items.length : 0
+      },
+      askGrounded: Boolean(askBody?.grounded)
+    };
+
+    const passed = result.providerMode === 'composio_session' && Object.values(result.routes).every(Boolean);
+    return new Response(JSON.stringify(result), {
+      status: passed ? 200 : 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  } catch {
+    return new Response(JSON.stringify({ status: 'unavailable' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
+}
+
 export default async (request: Request) => {
   const env = readEnv();
   const configured = getServices(env);
@@ -125,10 +209,18 @@ export default async (request: Request) => {
     return handlePilotRequest(request, { env: {}, fetchImpl: fetch });
   }
 
+  const route = new URL(request.url).pathname;
+  if (route === '/api/pilot/_composio-diagnostic') {
+    const presented = request.headers.get('x-vbs-diagnostic-key') || '';
+    if (request.method !== 'GET' || !env.COMPOSIO_DIAGNOSTIC_KEY || !secureEquals(presented, env.COMPOSIO_DIAGNOSTIC_KEY)) {
+      return diagnosticDenied();
+    }
+    return runComposioDiagnostic(configured, env);
+  }
+
   try {
     await configured.oauth.initializeBootstrap({ refreshToken: configured.bootstrapRefreshToken });
   } catch {
-    const route = new URL(request.url).pathname;
     if (route.includes('/oauth/')) return setupUnavailable();
   }
 
