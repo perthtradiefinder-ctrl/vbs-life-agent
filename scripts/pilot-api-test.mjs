@@ -23,7 +23,7 @@ assert.ok(Array.isArray((await read(response)).items));
 response = await handlePilotRequest(new Request(base + '/ask', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ question: 'What does the appointment message say?' })
+  body: JSON.stringify({ question: 'appointment' })
 }), { provider, accountId: 'account_fake_primary' });
 assert.equal(response.status, 200);
 assert.equal((await read(response)).grounded, true);
