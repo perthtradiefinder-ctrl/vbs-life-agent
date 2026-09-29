@@ -43,12 +43,14 @@ const message = await client.fetchGmailMessage({
 assert.equal(message.messageId, 'm1');
 
 const createBody = JSON.parse(calls[0].options.body);
-assert.deepEqual(createBody.toolkits.enabled, ['gmail']);
-assert.deepEqual(createBody.tools.gmail.enabled, [
+assert.deepEqual(createBody.toolkits.enable, ['gmail']);
+assert.equal(Object.hasOwn(createBody.toolkits, 'enabled'), false);
+assert.deepEqual(createBody.tools.gmail.enable, [
   'GMAIL_GET_PROFILE',
   'GMAIL_FETCH_EMAILS',
   'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID'
 ]);
+assert.equal(Object.hasOwn(createBody.tools.gmail, 'enabled'), false);
 assert.equal(createBody.manage_connections.enable, true);
 assert.equal(Object.hasOwn(createBody.manage_connections, 'enabled'), false);
 assert.equal(createBody.workbench.enable_proxy_execution, false);
