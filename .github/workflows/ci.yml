@@ -13,4 +13,16 @@ jobs:
         with:
           node-version: 20
       - run: npm test
-
+      - name: Package Netlify source
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlify-source
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            .
+            !.git/**
+            !node_modules/**
+            !dist/**
