@@ -9,8 +9,8 @@
 - Repository checkpoint: LA-10-01 PWA/reminders/people pilot shell is built and CI-tested on main; deployment and iPhone UAT are not yet completed
 - Current eligible story: none; LA-10-01 is blocked on an approved HTTPS deployment and manual iPhone critical-path verification
 - Feature implementation: LA-01-01 through LA-05-02, LA-08-01 and LA-09-01 passed; LA-10-01 built/tested but not passed; LA-06-01 and LA-07-01 remain deferred
-- Deployment state: Netlify project created; no deploy completed
-- Production verification: not production-verified
+- Deployment state: production deploy ready on Netlify
+- Production verification: deployment verified; iPhone UAT pending
 - Provider live tests: Gmail read/search passed previously; Gmail outbound controlled send passed; Outlook and IMAP/Yahoo remain deferred
 
 ## LA-10-01 evidence
@@ -46,9 +46,9 @@
 
 LA-10-01 requires an HTTPS deployment before the installable iPhone PWA can be truthfully verified end to end.
 
-A dedicated Netlify project now exists: `vbs-life-agent` (site ID `55d73872-b541-44eb-bdb9-45176235ab7d`), but it has no current deploy.
+A dedicated Netlify project exists: `vbs-life-agent` (site ID `55d73872-b541-44eb-bdb9-45176235ab7d`). Production deploy `6abb031eaf0cce553816388b` is ready over HTTPS at `https://vbs-life-agent.netlify.app`, from branch `main` commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`.
 
-The owner approved creation and deployment. Project creation succeeded. Deployment is blocked by the current execution runtime because the Netlify upload host could not be resolved; a follow-up project read confirmed no deploy was created.
+The owner approved creation and deployment. The Netlify production deploy is now ready. The only remaining LA-10 gate is manual iPhone Add-to-Home-Screen and critical-path UAT.
 
 After deployment, manual iPhone UAT must confirm:
 
@@ -63,7 +63,7 @@ After deployment, manual iPhone UAT must confirm:
 
 ## Next action
 
-Connect the existing `perthtradiefinder-ctrl/vbs-life-agent` GitHub repository to the already-created `vbs-life-agent` Netlify project, deploy `main`, then run iPhone UAT. Do not create another site or duplicate provider-specific application.
+Run iPhone UAT against `https://vbs-life-agent.netlify.app`: open in Safari, Add to Home Screen, launch standalone, verify all five tabs, add/persist one reminder, verify a Waiting on count, add/persist one person, and confirm no provider credential entry is exposed. If all pass, mark LA-10-01 passed.
 
 ## Change log
 
@@ -81,3 +81,5 @@ Connect the existing `perthtradiefinder-ctrl/vbs-life-agent` GitHub repository t
 
 - Netlify project created under the authoritative VBS team: `vbs-life-agent` / `55d73872-b541-44eb-bdb9-45176235ab7d`.
 - Netlify upload could not complete from this runtime because `netlify-mcp.netlify.app` could not be resolved; no deploy exists yet.
+
+- Netlify production deploy verified ready: deploy `6abb031eaf0cce553816388b`, branch `main`, commit `f027b008d9e10620a9c2a7f8c945ccc49b7f9e4c`, HTTPS alias `https://vbs-life-agent.netlify.app`.
