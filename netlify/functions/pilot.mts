@@ -256,6 +256,56 @@ async function runComposioDiagnostic(configured: Services, env: ReturnType<typeo
   }
 }
 
+async function runComposioPreflight(configured: Services) {
+  if (!configured.composioClient || !configured.composioSessionProvider) {
+    return new Response(JSON.stringify({ status: 'failed', stage: 'configuration', http: null, code: 'composio_unavailable' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
+
+  let sessionId = '';
+  try {
+    sessionId = await configured.composioSessionProvider();
+  } catch (error) {
+    const safeError = error as { status?: number; code?: string; name?: string };
+    return new Response(JSON.stringify({
+      status: 'failed',
+      stage: 'session_create',
+      http: Number.isInteger(safeError?.status) ? safeError.status : null,
+      code: typeof safeError?.code === 'string' ? safeError.code : (safeError?.name || 'unknown_error')
+    }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
+
+  try {
+    const profile = await configured.composioClient.executeGmailProfile({ sessionId });
+    if (typeof profile?.emailAddress !== 'string' || profile.emailAddress.length === 0) {
+      return new Response(JSON.stringify({ status: 'failed', stage: 'gmail_profile', http: null, code: 'profile_missing' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
+    return new Response(JSON.stringify({ status: 'ok', stage: 'gmail_profile' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  } catch (error) {
+    const safeError = error as { status?: number; code?: string; name?: string };
+    return new Response(JSON.stringify({
+      status: 'failed',
+      stage: 'gmail_profile',
+      http: Number.isInteger(safeError?.status) ? safeError.status : null,
+      code: typeof safeError?.code === 'string' ? safeError.code : (safeError?.name || 'unknown_error')
+    }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
+}
+
 export default async (request: Request) => {
   const env = readEnv();
   const configured = getServices(env);
@@ -264,6 +314,10 @@ export default async (request: Request) => {
   }
 
   const route = new URL(request.url).pathname;
+  if (route === '/api/pilot/_composio-preflight') {
+    if (request.method !== 'GET') return diagnosticDenied();
+    return runComposioPreflight(configured);
+  }
   if (route === '/api/pilot/_composio-diagnostic') {
     const presented = request.headers.get('x-vbs-diagnostic-key') || '';
     if (request.method !== 'GET' || !env.COMPOSIO_DIAGNOSTIC_KEY || !secureEquals(presented, env.COMPOSIO_DIAGNOSTIC_KEY)) {
