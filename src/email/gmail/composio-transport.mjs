@@ -138,10 +138,10 @@ export class ComposioGmailTransport {
           pageToken: text(query.pageToken) || undefined
         });
         return {
-          messages: (result?.messages || []).slice(0, maxResults).map((message) => ({
-            id: text(message?.messageId),
-            threadId: text(message?.threadId)
-          })).filter((message) => message.id),
+          messages: (result?.messages || [])
+            .slice(0, maxResults)
+            .map((message) => normalizeMessage(message, { includeBody: false }))
+            .filter((message) => message.id),
           nextPageToken: text(result?.nextPageToken) || undefined,
           resultSizeEstimate: result?.resultSizeEstimate
         };

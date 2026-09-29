@@ -338,7 +338,11 @@ export class GmailEmailProvider extends EmailProvider {
     });
     const messages = [];
     for (const summary of (response.messages || []).slice(0, pageSize)) {
-      messages.push(await this.#getNormalizedMessage(summary.id, { includeBody: false }));
+      if (summary?.payload?.headers && typeof summary.id === 'string') {
+        messages.push(this.#normalizeMessage(summary, { includeBody: false }));
+      } else {
+        messages.push(await this.#getNormalizedMessage(summary.id, { includeBody: false }));
+      }
     }
     return { items: messages, nextCursor: encodeGmailPageToken(response.nextPageToken), traceRef: this.#trace('search', { resourceType: 'message' }) };
   }

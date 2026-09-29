@@ -128,7 +128,7 @@ export function createComposioClient({
         user_id: 'me',
         max_results: maxResults,
         verbose: false,
-        ids_only: true,
+        ids_only: false,
         include_payload: false,
         include_spam_trash: false
       };
