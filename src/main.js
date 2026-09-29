@@ -29,22 +29,27 @@ const mailDetail = document.querySelector('#mail-detail');
 
 let deferredInstallPrompt = null;
 let pilotConnected = false;
+let activeView = 'ask';
+let importantLoadPromise = null;
+let importantLoadedAt = 0;
+const IMPORTANT_CACHE_MS = 15000;
 const oauthOutcome = new URLSearchParams(window.location.search).get('gmail');
 if (oauthOutcome) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
 
 function selectView(view) {
-  const nextLabel = labels[view] || labels.ask;
+  activeView = labels[view] ? view : 'ask';
+  const nextLabel = labels[activeView] || labels.ask;
   pageTitle.textContent = nextLabel;
-  window.location.hash = view;
-  for (const panel of panels) panel.hidden = panel.dataset.viewPanel !== view;
+  window.location.hash = activeView;
+  for (const panel of panels) panel.hidden = panel.dataset.viewPanel !== activeView;
   for (const item of navigation) {
-    const active = item.dataset.view === view;
+    const active = item.dataset.view === activeView;
     item.classList.toggle('nav-item--active', active);
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
-  if (view === 'important' && pilotConnected) loadImportant();
-  if (view === 'mail' && pilotConnected) loadMail();
+  if (activeView === 'important' && pilotConnected) loadImportant();
+  if (activeView === 'mail' && pilotConnected) loadMail();
 }
 
 for (const item of navigation) item.addEventListener('click', () => selectView(item.dataset.view));
@@ -104,8 +109,8 @@ async function loadStatus() {
     gmailDisconnect.hidden = !pilotConnected;
     gmailDisconnect.textContent = status.credentialMode === 'composio_session' ? 'Sign out' : 'Disconnect Gmail';
     if (pilotConnected) {
-      loadImportant();
-      loadMail();
+      if (activeView === 'important') loadImportant();
+      if (activeView === 'mail') loadMail();
     }
   } catch (error) {
     pilotConnected = false;
@@ -198,25 +203,36 @@ function renderImportantItem(item) {
   return card;
 }
 
-async function loadImportant() {
-  importantEmpty.hidden = false;
-  importantEmpty.querySelector('h3').textContent = 'Checking Gmail…';
-  importantList.replaceChildren();
-  try {
-    const result = await api('/important');
-    importantCount.textContent = String(result.items.length);
-    importantEmpty.hidden = result.items.length > 0;
-    if (result.items.length === 0) {
-      importantEmpty.querySelector('h3').textContent = 'No important items found';
-      importantEmpty.querySelector('p').textContent = 'The bounded Gmail scan did not find review signals in the current result set.';
-    }
-    for (const item of result.items) importantList.append(renderImportantItem(item));
-  } catch (error) {
-    importantCount.textContent = '0';
+async function loadImportant({ force = false } = {}) {
+  if (importantLoadPromise) return importantLoadPromise;
+  if (!force && importantLoadedAt > 0 && Date.now() - importantLoadedAt < IMPORTANT_CACHE_MS) return;
+
+  importantLoadPromise = (async () => {
     importantEmpty.hidden = false;
-    importantEmpty.querySelector('h3').textContent = 'Important Mail unavailable';
-    importantEmpty.querySelector('p').textContent = connectionMessage(error.code);
-  }
+    importantEmpty.querySelector('h3').textContent = 'Checking Gmail…';
+    importantEmpty.querySelector('p').textContent = 'Scanning a bounded set of Gmail messages for review signals.';
+    importantList.replaceChildren();
+    try {
+      const result = await api('/important');
+      importantCount.textContent = String(result.items.length);
+      importantEmpty.hidden = result.items.length > 0;
+      if (result.items.length === 0) {
+        importantEmpty.querySelector('h3').textContent = 'No important items found';
+        importantEmpty.querySelector('p').textContent = 'The bounded Gmail scan did not find review signals in the current result set.';
+      }
+      for (const item of result.items) importantList.append(renderImportantItem(item));
+      importantLoadedAt = Date.now();
+    } catch (error) {
+      importantCount.textContent = '0';
+      importantEmpty.hidden = false;
+      importantEmpty.querySelector('h3').textContent = 'Important Mail unavailable';
+      importantEmpty.querySelector('p').textContent = connectionMessage(error.code);
+    } finally {
+      importantLoadPromise = null;
+    }
+  })();
+
+  return importantLoadPromise;
 }
 
 function renderMailItem(item) {
