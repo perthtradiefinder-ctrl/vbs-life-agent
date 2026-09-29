@@ -121,6 +121,9 @@ function renderReplyDraft(draft, approval = null) {
   card.className = 'reply-review';
   card.dataset.draftId = draft.id;
   card.dataset.contentHash = draft.contentHash;
+  const primaryRecipient = draft?.recipients?.to?.[0] || {};
+  card.dataset.recipientAddress = primaryRecipient.address || '';
+  card.dataset.recipientName = primaryRecipient.name || '';
   if (approval?.id) card.dataset.approvalId = approval.id;
 
   const kicker = document.createElement('p');
@@ -602,7 +605,12 @@ mailDetail.addEventListener('click', async (event) => {
       });
       const sentDraft = {
         id: card.dataset.draftId,
-        recipients: { to: [{ address: replyRecipientLabel({ recipients: { to: [{ address: card.querySelector('.reply-review__recipient')?.textContent?.replace(/^To:\s*/, '') || '' }] } }) }] },
+        recipients: {
+          to: [{
+            name: card.dataset.recipientName || '',
+            address: card.dataset.recipientAddress || ''
+          }]
+        },
         body: textarea.value,
         contentHash: card.dataset.contentHash,
         state: result.approval.state
