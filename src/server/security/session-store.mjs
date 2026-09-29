@@ -141,3 +141,88 @@ export class SessionStore {
     return this.#sessions.size;
   }
 }
+
+export class AsyncSessionStore {
+  #secret;
+  #ttlMs;
+  #clock;
+  #idFactory;
+  #secureCookie;
+  #store;
+
+  constructor({
+    secret,
+    store,
+    ttlMs = DEFAULT_TTL_MS,
+    clock = () => Date.now(),
+    idFactory = () => randomBytes(32).toString('base64url'),
+    secureCookie = true
+  } = {}) {
+    this.#secret = assertSessionSecret(secret);
+    this.#ttlMs = assertTtl(ttlMs);
+    if (!store || typeof store.put !== 'function' || typeof store.get !== 'function' || typeof store.delete !== 'function') {
+      throw new TypeError('Async session store must implement put, get and delete');
+    }
+    if (typeof clock !== 'function' || typeof idFactory !== 'function') {
+      throw new TypeError('Session clock and ID factory must be functions');
+    }
+    this.#store = store;
+    this.#clock = clock;
+    this.#idFactory = idFactory;
+    this.#secureCookie = secureCookie;
+  }
+
+  async create({ userId } = {}) {
+    const authenticatedUserId = assertUserId(userId);
+    const sessionId = this.#idFactory();
+    if (typeof sessionId !== 'string' || sessionId.length < 20 || sessionId.includes('.')) {
+      throw new Error('Session ID factory returned an unsafe ID');
+    }
+    const createdAt = this.#clock();
+    const expiresAt = createdAt + this.#ttlMs;
+    await this.#store.put(sessionId, Object.freeze({ userId: authenticatedUserId, createdAt, expiresAt }));
+    const token = `${sessionId}.${signSessionId(sessionId, this.#secret)}`;
+    return Object.freeze({
+      token,
+      cookie: serializeSessionCookie(token, {
+        maxAgeSeconds: Math.max(1, Math.floor(this.#ttlMs / 1000)),
+        secure: this.#secureCookie
+      }),
+      expiresAt
+    });
+  }
+
+  async read(token) {
+    const parts = tokenParts(token);
+    if (!parts || !safeEqualText(parts.signature, signSessionId(parts.sessionId, this.#secret))) return null;
+    const record = await this.#store.get(parts.sessionId);
+    if (!record || typeof record.userId !== 'string' || !Number.isSafeInteger(record.expiresAt)) return null;
+    if (record.expiresAt <= this.#clock()) {
+      await this.#store.delete(parts.sessionId);
+      return null;
+    }
+    return record;
+  }
+
+  readFromCookie(cookieHeader) {
+    return this.read(readSessionCookie(cookieHeader));
+  }
+
+  async revoke(token) {
+    const parts = tokenParts(token);
+    if (!parts || !safeEqualText(parts.signature, signSessionId(parts.sessionId, this.#secret))) return false;
+    await this.#store.delete(parts.sessionId);
+    return true;
+  }
+
+  revokeFromCookie(cookieHeader) {
+    return this.revoke(readSessionCookie(cookieHeader));
+  }
+
+  async rotate(token) {
+    const current = await this.read(token);
+    if (!current) return null;
+    await this.revoke(token);
+    return this.create({ userId: current.userId });
+  }
+}
