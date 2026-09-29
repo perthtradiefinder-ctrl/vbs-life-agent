@@ -10,6 +10,7 @@ import {
   MAX_CHAT_EVIDENCE,
   MAX_IMPORTANT_SCAN,
   analyzeMessage,
+  buildRetrievalPlan,
   buildRetrievalQuery
 } from '../src/intelligence/index.mjs';
 
@@ -82,6 +83,21 @@ const FIXTURES = {
       timestamp: '2026-09-28T20:00:00.000Z',
       folder: { id: 'folder_grounding_inbox', accountId: 'account_grounding_primary', name: 'Inbox', system: 'inbox' },
       readState: 'read'
+    },
+    {
+      id: 'message_grounding_invoice',
+      accountId: 'account_grounding_primary',
+      providerMessageId: 'grounding-invoice',
+      threadId: 'thread_grounding_invoice',
+      providerThreadId: 'grounding-thread-invoice',
+      sender: { name: 'Perth Tradie Finder', address: 'invoice@synthetic.test' },
+      recipients: { to: [{ name: 'Synthetic User', address: 'user@synthetic.test' }] },
+      subject: 'Action required: Invoice due 2 October',
+      body: { text: 'Please review the attached invoice and pay $125 by 2 October.', htmlAvailable: false },
+      attachmentRefs: [],
+      timestamp: '2026-09-30T05:00:00.000Z',
+      folder: { id: 'folder_grounding_inbox', accountId: 'account_grounding_primary', name: 'Inbox', system: 'inbox' },
+      readState: 'unread'
     }
   ],
   threads: [
@@ -105,6 +121,13 @@ const FIXTURES = {
       providerThreadId: 'grounding-thread-newsletter',
       messageIds: ['message_grounding_newsletter'],
       subject: 'Monthly synthetic newsletter'
+    },
+    {
+      id: 'thread_grounding_invoice',
+      accountId: 'account_grounding_primary',
+      providerThreadId: 'grounding-thread-invoice',
+      messageIds: ['message_grounding_invoice'],
+      subject: 'Action required: Invoice due 2 October'
     }
   ]
 };
@@ -187,6 +210,11 @@ async function run() {
   assert.equal(MAX_CHAT_EVIDENCE, 5);
   assert.equal(MAX_IMPORTANT_SCAN, 8);
   assert.equal(buildRetrievalQuery('What should I follow up today?'), 'should follow up today');
+  assert.deepEqual(buildRetrievalPlan('What needs my attention?'), { intent: 'attention', query: '', limit: MAX_IMPORTANT_SCAN });
+  assert.equal(buildRetrievalPlan('Do I have any invoices due?').intent, 'invoice_due');
+  assert.equal(buildRetrievalPlan('Do I have any invoices due?').query, 'invoice');
+  assert.equal(buildRetrievalPlan('How much do I need to pay?').intent, 'payment_amount');
+  assert.equal(buildRetrievalPlan('How much do I need to pay?').query, 'pay');
 
   const tracked = new TrackingProvider(new FakeEmailProvider({ fixtures: FIXTURES }));
   const intelligence = new MailIntelligence({ provider: tracked });
@@ -219,7 +247,7 @@ async function run() {
     accountId: 'account_grounding_primary',
     limit: 3
   });
-  assert.equal(important.length, 2);
+  assert.equal(important.length, 3);
   assert.equal(important[0].importance.important, true);
   assert.ok(important.every((item) => item.evidence.accountId === 'account_grounding_primary'));
 
@@ -235,6 +263,48 @@ async function run() {
   assert.ok(answer.answer.includes('Appointment confirmation requires a reply'));
   assert.ok(answer.answer.includes('Please confirm your appointment by 30 September 2026.'));
   assert.equal(answer.findings[0].evidenceId, answer.evidence[0].evidenceId);
+
+  const attentionAnswer = await intelligence.answer({
+    accountId: 'account_grounding_primary',
+    question: 'What needs my attention?'
+  });
+  assert.equal(attentionAnswer.grounded, true);
+  assert.equal(attentionAnswer.intent, 'attention');
+  assert.ok(attentionAnswer.evidence.length >= 1);
+  assert.ok(attentionAnswer.answer.includes('[1]'));
+  assert.ok(attentionAnswer.evidence.every((item, index) => item.citation === `[${index + 1}]`));
+
+  const invoiceAnswer = await intelligence.answer({
+    accountId: 'account_grounding_primary',
+    question: 'Do I have any invoices due?'
+  });
+  assert.equal(invoiceAnswer.grounded, true);
+  assert.equal(invoiceAnswer.intent, 'invoice_due');
+  assert.equal(invoiceAnswer.queryUsed, 'invoice');
+  assert.ok(invoiceAnswer.answer.includes('$125'));
+  assert.ok(invoiceAnswer.answer.includes('2 October'));
+  assert.ok(invoiceAnswer.answer.includes('[1]'));
+  assert.equal(invoiceAnswer.evidence[0].messageId, 'message_grounding_invoice');
+
+  const paymentAnswer = await intelligence.answer({
+    accountId: 'account_grounding_primary',
+    question: 'How much do I need to pay?'
+  });
+  assert.equal(paymentAnswer.grounded, true);
+  assert.equal(paymentAnswer.intent, 'payment_amount');
+  assert.equal(paymentAnswer.queryUsed, 'pay');
+  assert.ok(paymentAnswer.answer.includes('$125'));
+  assert.ok(paymentAnswer.answer.includes('[1]'));
+  assert.equal(paymentAnswer.evidence[0].messageId, 'message_grounding_invoice');
+
+  const invoiceExplain = await intelligence.explainMessage({
+    accountId: 'account_grounding_primary',
+    messageId: 'message_grounding_invoice'
+  });
+  assert.deepEqual(invoiceExplain.amounts, ['$125']);
+  assert.deepEqual(invoiceExplain.dates, ['2 October']);
+  assert.equal(invoiceExplain.classification.category, 'finance');
+  assert.equal(invoiceExplain.evidence.subject, 'Action required: Invoice due 2 October');
 
   const noEvidence = await intelligence.answer({
     accountId: 'account_grounding_primary',
