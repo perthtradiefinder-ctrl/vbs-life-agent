@@ -22,8 +22,29 @@ const client = {
     calls.push({ method: 'list', sessionId, query, maxResults, pageToken });
     return {
       messages: [
-        { messageId: 'gmail-message-1', threadId: 'gmail-thread-1' },
-        { messageId: 'gmail-message-2', threadId: 'gmail-thread-2' }
+        {
+          messageId: 'gmail-message-1',
+          threadId: 'gmail-thread-1',
+          labelIds: ['INBOX', 'UNREAD'],
+          messageTimestamp: '2026-09-29T13:45:28Z',
+          sender: 'Synthetic Sender <sender@synthetic.test>',
+          to: 'pilot@synthetic.test',
+          subject: 'Synthetic bounded message',
+          preview: { body: 'THIS PREVIEW MUST NEVER ENTER NORMALIZED SEARCH RESULTS' },
+          messageText: 'IGNORED LIST BODY',
+          payload: { headers: [{ name: 'Authentication-Results', value: 'sensitive-infrastructure-header' }] }
+        },
+        {
+          messageId: 'gmail-message-2',
+          threadId: 'gmail-thread-2',
+          labelIds: ['INBOX'],
+          messageTimestamp: '2026-09-29T12:45:28Z',
+          sender: 'Second Sender <second@synthetic.test>',
+          to: 'pilot@synthetic.test',
+          subject: 'Second synthetic message',
+          preview: { body: 'SECOND PREVIEW MUST NEVER ENTER NORMALIZED SEARCH RESULTS' },
+          messageText: 'IGNORED SECOND LIST BODY'
+        }
       ],
       nextPageToken: 'synthetic-next',
       resultSizeEstimate: 4
@@ -90,7 +111,7 @@ assert.equal(listCall.maxResults, 2);
 assert.equal(listCall.pageToken, undefined);
 
 const metadataCalls = calls.filter((call) => call.method === 'message' && call.includeBody === false);
-assert.equal(metadataCalls.length, 2);
+assert.equal(metadataCalls.length, 0, 'Composio list metadata should avoid per-message metadata hydration.');
 
 const full = await provider.getMessage({
   accountId: 'account_gmail_pilot',
@@ -110,4 +131,4 @@ await assert.rejects(
   (error) => error instanceof EmailProviderError && error.category === 'not_supported'
 );
 
-console.log('COMPOSIO-02 Gmail provider contract passed: bounded IDs-only search, metadata hydration, selected body hydration and preview/header stripping are enforced.');
+console.log('COMPOSIO-03B Gmail provider contract passed: one-call bounded metadata search, selected body hydration and preview/header stripping are enforced.');
