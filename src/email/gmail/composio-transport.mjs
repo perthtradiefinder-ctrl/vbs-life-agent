@@ -105,6 +105,34 @@ export class ComposioGmailTransport {
     this.#client = client;
   }
 
+  async sendApprovedDraft({ recipientEmail, body, threadId = null, traceRef = null } = {}) {
+    let sessionId;
+    try {
+      sessionId = await this.#getSessionId();
+      if (typeof sessionId !== 'string' || sessionId.length === 0) throw new Error('missing session');
+      if (typeof this.#client.createGmailDraft !== 'function' || typeof this.#client.sendGmailDraft !== 'function') {
+        throw new EmailProviderError('not_supported', { traceRef });
+      }
+      const draft = await this.#client.createGmailDraft({
+        sessionId,
+        recipientEmail,
+        body,
+        threadId
+      });
+      const sent = await this.#client.sendGmailDraft({
+        sessionId,
+        draftId: draft.draftId
+      });
+      return {
+        id: sent.providerMessageId,
+        threadId: sent.providerThreadId || draft.threadId || threadId || null,
+        draftId: draft.draftId
+      };
+    } catch (error) {
+      throw providerError(error, traceRef);
+    }
+  }
+
   async request({ path, query = {}, method = 'GET', traceRef = null } = {}) {
     if (method !== 'GET' || typeof path !== 'string' || !path.startsWith('/')) {
       throw new EmailProviderError('invalid_request', { traceRef });
