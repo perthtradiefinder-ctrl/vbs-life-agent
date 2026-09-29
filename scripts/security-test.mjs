@@ -4,15 +4,25 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import {
+  AsyncCredentialVault,
   CredentialVault,
   JsonFileSealedCredentialStore,
   MemorySealedCredentialStore
 } from '../src/server/security/credential-vault.mjs';
 import { loadServerSecurityConfig } from '../src/server/security/config.mjs';
 import {
+  AsyncSessionStore,
   SESSION_COOKIE_NAME,
   SessionStore
 } from '../src/server/security/session-store.mjs';
+
+class MemoryAsyncRecordStore {
+  records = new Map();
+
+  async put(key, value) { this.records.set(key, JSON.parse(JSON.stringify(value))); }
+  async get(key) { return this.records.has(key) ? JSON.parse(JSON.stringify(this.records.get(key))) : null; }
+  async delete(key) { return this.records.delete(key); }
+}
 
 function testSessions() {
   let now = 1_000_000;
@@ -108,9 +118,35 @@ function testClientBoundary() {
   assert.match(client, /fetch\(API_BASE \+ path/);
 }
 
+async function testAsyncSecurityBoundaries() {
+  const credentialStore = new MemoryAsyncRecordStore();
+  const vault = new AsyncCredentialVault({ key: randomBytes(32), store: credentialStore });
+  await vault.save({
+    accountId: 'account-synthetic',
+    provider: 'gmail',
+    credentials: { refreshToken: 'synthetic-refresh-value' }
+  });
+  assert.doesNotMatch(JSON.stringify([...credentialStore.records.values()]), /synthetic-refresh-value/);
+  assert.equal((await vault.read({ accountId: 'account-synthetic', provider: 'gmail' })).refreshToken, 'synthetic-refresh-value');
+  assert.equal(await vault.delete({ accountId: 'account-synthetic' }), true);
+
+  const sessionStore = new MemoryAsyncRecordStore();
+  const sessions = new AsyncSessionStore({
+    secret: randomBytes(32),
+    store: sessionStore,
+    idFactory: () => 'synthetic-async-session-id'
+  });
+  const created = await sessions.create({ userId: 'synthetic-user' });
+  assert.equal((await sessions.readFromCookie(`${SESSION_COOKIE_NAME}=${created.token}`)).userId, 'synthetic-user');
+  assert.equal(await sessions.read(`${created.token}tampered`), null);
+  assert.equal(await sessions.revokeFromCookie(`${SESSION_COOKIE_NAME}=${created.token}`), true);
+  assert.equal(await sessions.read(created.token), null);
+}
+
 testSessions();
 testVaultWithStore(new MemorySealedCredentialStore());
 testFileStore();
 testServerConfig();
 testClientBoundary();
+await testAsyncSecurityBoundaries();
 console.log('Security boundary tests passed; sessions and provider credentials remain server-side while the client uses only the same-origin pilot API.');
