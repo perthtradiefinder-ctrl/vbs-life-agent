@@ -56,18 +56,32 @@ for (const prompt of document.querySelectorAll('[data-quick-prompt]')) {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(API_BASE + path, {
-    ...options,
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...(options.headers || {}) }
-  });
-  const payload = await response.json().catch(() => ({ error: 'invalid_server_response' }));
-  if (!response.ok) {
-    const error = new Error(payload.error || 'request_failed');
-    error.code = payload.error || 'request_failed';
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(API_BASE + path, {
+      ...options,
+      signal: controller.signal,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', ...(options.headers || {}) }
+    });
+    const payload = await response.json().catch(() => ({ error: 'invalid_server_response' }));
+    if (!response.ok) {
+      const error = new Error(payload.error || 'request_failed');
+      error.code = payload.error || 'request_failed';
+      throw error;
+    }
+    return payload;
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      const timeoutError = new Error('request_timeout');
+      timeoutError.code = 'request_timeout';
+      throw timeoutError;
+    }
     throw error;
+  } finally {
+    window.clearTimeout(timeout);
   }
-  return payload;
 }
 
 function connectionMessage(code) {
@@ -75,6 +89,7 @@ function connectionMessage(code) {
   if (code === 'gmail_read_scope_required') return 'Gmail is connected, but the secure server needs gmail.readonly permission.';
   if (code === 'gmail_authorization_required') return 'The Gmail server credential has expired or needs re-authorisation.';
   if (code === 'gmail_setup_required') return 'Gmail read access still needs to be configured on the secure server.';
+  if (code === 'request_timeout') return 'Gmail took too long to respond. Try again.';
   return 'Gmail is temporarily unavailable. Check the secure server connection.';
 }
 
