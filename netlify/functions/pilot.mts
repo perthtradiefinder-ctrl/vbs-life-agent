@@ -133,6 +133,15 @@ function secureEquals(left: string, right: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+function classifyComposioFailure(error: unknown) {
+  const message = String((error as { message?: string })?.message || '').toLowerCase();
+  if (/connected account|connection required|not connected|authentication required|authorize/.test(message)) return 'connection_required';
+  if (/tool.*not found|tool.*not allowed|not available|restriction/.test(message)) return 'tool_unavailable';
+  if (/argument|validation|invalid input|bad request|schema/.test(message)) return 'invalid_arguments';
+  if (/permission|scope|forbidden|unauthorized|api key/.test(message)) return 'permission_or_key';
+  return 'other';
+}
+
 async function runComposioDiagnostic(configured: Services, env: ReturnType<typeof readEnv>) {
   if (!configured.composioClient || !configured.composioSessionProvider) {
     return new Response(JSON.stringify({ status: 'unavailable' }), {
@@ -298,7 +307,8 @@ async function runComposioPreflight(configured: Services) {
       status: 'failed',
       stage: 'gmail_profile',
       http: Number.isInteger(safeError?.status) ? safeError.status : null,
-      code: typeof safeError?.code === 'string' ? safeError.code : (safeError?.name || 'unknown_error')
+      code: typeof safeError?.code === 'string' ? safeError.code : (safeError?.name || 'unknown_error'),
+      reason: classifyComposioFailure(error)
     }), {
       status: 503,
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
