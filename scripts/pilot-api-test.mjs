@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import { FakeEmailProvider } from '../src/email/fake-provider.mjs';
-import { handlePilotRequest } from '../src/server/pilot-runtime.mjs';
+import { createPilotProvider, handlePilotRequest } from '../src/server/pilot-runtime.mjs';
 
 const provider = new FakeEmailProvider();
 const base = 'https://pilot.synthetic.test/api/pilot';
 const read = (response) => response.json();
+
+const configuredProvider = createPilotProvider({
+  env: { GMAIL_LIVE_ACCESS_TOKEN: 'synthetic-access-token' },
+  fetchImpl: async () => { throw new Error('Network must not be called while constructing the provider.'); }
+});
+assert.ok(configuredProvider, 'Configured Gmail credentials should construct the pilot provider.');
+assert.equal((await configuredProvider.capabilities({ accountId: 'account_gmail_pilot' })).accountId, 'account_gmail_pilot');
 
 let response = await handlePilotRequest(new Request(base + '/status'), { provider, accountId: 'account_fake_primary' });
 assert.equal(response.status, 200);

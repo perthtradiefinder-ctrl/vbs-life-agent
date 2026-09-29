@@ -55,7 +55,7 @@ export function createPilotProvider({ env, fetchImpl = globalThis.fetch } = {}) 
     : async () => env.GMAIL_LIVE_ACCESS_TOKEN;
 
   return new GmailEmailProvider({
-    accountId,
+    accountId: ACCOUNT_ID,
     displayLabel: env.GMAIL_TEST_ACCOUNT_LABEL || 'Connected Gmail account',
     scopes: [GMAIL_READONLY_SCOPE],
     transport: new GmailApiTransport({ accessTokenProvider, fetchImpl })
