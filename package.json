@@ -25,7 +25,9 @@
     "live:imap": "node scripts/live-imap.mjs",
     "live:send-smoke": "node scripts/live-send-smoke.mjs",
     "test": "npm run check && npm run secret-scan && npm run fixtures:test && npm run shell:test && npm run security:test && npm run provider:test && npm run grounding:test && npm run approval:test && npm run oauth:test && npm run pilot:api:test && npm run pilot:check && npm run composio:test",
-    "build": "npm test && npm run site:build"
+    "build": "npm test && npm run site:build",
+    "composio:production:gate": "node scripts/composio-production-gate.mjs",
+    "netlify:build": "npm run composio:production:gate && npm run site:build"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.1"
