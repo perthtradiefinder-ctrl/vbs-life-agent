@@ -1,10 +1,1 @@
-.env
-.env.*
-!.env.example
-node_modules/
-dist/
-coverage/
-.DS_Store
-*.log
-.secrets/
-
+.env\n.env.*\n!.env.example\nnode_modules/\ndist/\ncoverage/\n.DS_Store\n*.log\n.secrets/\n.netlify/\n
