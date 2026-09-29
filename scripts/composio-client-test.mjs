@@ -49,7 +49,10 @@ assert.deepEqual(createBody.tools.gmail.enabled, [
   'GMAIL_FETCH_EMAILS',
   'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID'
 ]);
-assert.equal(createBody.workbench.proxy_execution_enabled, false);
+assert.equal(createBody.manage_connections.enable, true);
+assert.equal(Object.hasOwn(createBody.manage_connections, 'enabled'), false);
+assert.equal(createBody.workbench.enable_proxy_execution, false);
+assert.equal(Object.hasOwn(createBody.workbench, 'proxy_execution_enabled'), false);
 
 assert.deepEqual(JSON.parse(calls[2].options.body), {
   tool_slug: 'GMAIL_GET_PROFILE',
