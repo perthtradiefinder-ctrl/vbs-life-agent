@@ -23,7 +23,10 @@ for (const marker of [
   'id="gmail-connect"',
   'id="gmail-disconnect"',
   'id="important-list"',
-  'id="mail-list"'
+  'id="mail-list"',
+  'data-quick-prompt="What needs my attention?"',
+  'data-quick-prompt="Do I have any invoices due?"',
+  'data-quick-prompt="How much do I need to pay?"'
 ]) {
   if (!html.includes(marker)) throw new Error(`Pilot UI marker missing: ${marker}`);
 }
@@ -47,7 +50,7 @@ for (const forbidden of [/localStorage/i,/sessionStorage/i,/document\.cookie/i,/
   if (forbidden.test(client)) throw new Error(`Pilot client contains prohibited boundary: ${forbidden}`);
 }
 
-if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v5'")) throw new Error('Service worker cache version was not advanced');
+if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v6'")) throw new Error('Service worker cache version was not advanced');
 if (!worker.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache pilot API responses');
 if (manifest.display !== 'standalone') throw new Error('Manifest must use standalone display');
 if (!netlify.includes('publish = "dist"')) throw new Error('Netlify must publish only the built public directory');

@@ -101,9 +101,6 @@ function requireQuestion(value) {
   return value.trim();
 }
 
-function broadQuestion(question) {
-  return /\b(important|follow[ -]?up|waiting|today|matters|need to do|action)\b/i.test(question);
-}
 
 async function readAuthenticatedSession(request, authenticate) {
   if (typeof authenticate !== 'function') return null;
@@ -215,7 +212,6 @@ export async function handlePilotRequest(request, {
       return json(await intelligence.answer({
         accountId,
         question,
-        retrievalQuery: broadQuestion(question) ? 'newer_than:30d' : undefined,
         limit: 5
       }));
     }
