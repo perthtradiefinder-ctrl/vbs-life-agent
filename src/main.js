@@ -1,11 +1,5 @@
-const labels = {
-  ask: 'Ask',
-  important: 'Important',
-  mail: 'Mail',
-  reminders: 'Reminders',
-  people: 'People'
-};
-
+const labels = { ask: 'Ask', important: 'Important', mail: 'Mail', reminders: 'Reminders', people: 'People' };
+const API_BASE = '/api/pilot';
 const DB_NAME = 'vbs-life-agent-local';
 const DB_VERSION = 1;
 const REMINDER_STORE = 'reminders';
@@ -17,33 +11,39 @@ const pageTitle = document.querySelector('#page-title');
 const askInput = document.querySelector('#ask-input');
 const response = document.querySelector('#ask-response');
 const responseText = document.querySelector('#response-text');
+const evidenceList = document.querySelector('#ask-evidence');
 const voiceButton = document.querySelector('#voice-button');
 const voiceStatus = document.querySelector('#voice-status');
 const installButton = document.querySelector('#install-button');
 const installHelp = document.querySelector('#install-help');
+const gmailStatus = document.querySelector('#gmail-status');
+const gmailStatusText = document.querySelector('#gmail-status-text');
+const importantList = document.querySelector('#important-list');
+const importantEmpty = document.querySelector('#important-empty');
+const importantCount = document.querySelector('#important-count');
+const mailList = document.querySelector('#mail-list');
+const mailEmpty = document.querySelector('#mail-empty');
+const mailDetail = document.querySelector('#mail-detail');
 
 let deferredInstallPrompt = null;
+let pilotConnected = false;
 
 function selectView(view) {
   const nextLabel = labels[view] || labels.ask;
   pageTitle.textContent = nextLabel;
-
-  for (const panel of panels) {
-    panel.hidden = panel.dataset.viewPanel !== view;
-  }
-
+  window.location.hash = view;
+  for (const panel of panels) panel.hidden = panel.dataset.viewPanel !== view;
   for (const item of navigation) {
     const active = item.dataset.view === view;
     item.classList.toggle('nav-item--active', active);
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
+  if (view === 'important' && pilotConnected) loadImportant();
+  if (view === 'mail' && pilotConnected) loadMail();
 }
 
-for (const item of navigation) {
-  item.addEventListener('click', () => selectView(item.dataset.view));
-}
-
+for (const item of navigation) item.addEventListener('click', () => selectView(item.dataset.view));
 for (const prompt of document.querySelectorAll('[data-quick-prompt]')) {
   prompt.addEventListener('click', () => {
     askInput.value = prompt.dataset.quickPrompt;
@@ -51,85 +51,224 @@ for (const prompt of document.querySelectorAll('[data-quick-prompt]')) {
   });
 }
 
-document.querySelector('#ask-form').addEventListener('submit', (event) => {
+async function api(path, options = {}) {
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: { 'content-type': 'application/json', ...(options.headers || {}) }
+  });
+  const payload = await response.json().catch(() => ({ error: 'invalid_server_response' }));
+  if (!response.ok) {
+    const error = new Error(payload.error || 'request_failed');
+    error.code = payload.error || 'request_failed';
+    throw error;
+  }
+  return payload;
+}
+
+function connectionMessage(code) {
+  if (code === 'gmail_read_scope_required') return 'Gmail is connected, but the secure server needs gmail.readonly permission.';
+  if (code === 'gmail_authorization_required') return 'The Gmail server credential has expired or needs re-authorisation.';
+  if (code === 'gmail_setup_required') return 'Gmail read access still needs to be configured on the secure server.';
+  return 'Gmail is temporarily unavailable. Check the secure server connection.';
+}
+
+async function loadStatus() {
+  try {
+    const status = await api('/status');
+    pilotConnected = status.status === 'connected';
+    gmailStatus.textContent = pilotConnected ? 'Connected' : 'Setup required';
+    gmailStatus.className = pilotConnected ? 'availability availability--ready' : 'availability availability--muted';
+    gmailStatusText.textContent = status.message;
+    if (pilotConnected) {
+      loadImportant();
+      loadMail();
+    }
+  } catch (error) {
+    pilotConnected = false;
+    gmailStatus.textContent = 'Unavailable';
+    gmailStatus.className = 'availability availability--muted';
+    gmailStatusText.textContent = connectionMessage(error.code);
+  }
+}
+
+document.querySelector('#ask-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const question = askInput.value.trim();
-  responseText.textContent = question
-    ? 'The pilot shell is ready. A mailbox answer is shown only after the secure server retrieves bounded Gmail evidence.'
-    : 'Ask a question or use a quick prompt. Mailbox answers require retrieved evidence.';
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  if (!question) return;
+  button.disabled = true;
   response.hidden = false;
+  responseText.textContent = 'Checking bounded Gmail evidence…';
+  evidenceList.replaceChildren();
+  try {
+    const result = await api('/ask', { method: 'POST', body: JSON.stringify({ question }) });
+    responseText.textContent = result.answer;
+    for (const evidence of result.evidence || []) {
+      const item = document.createElement('li');
+      item.textContent = [evidence.sender?.name || evidence.sender?.address, evidence.subject].filter(Boolean).join(' · ');
+      evidenceList.append(item);
+    }
+  } catch (error) {
+    responseText.textContent = connectionMessage(error.code);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function renderImportantItem(item) {
+  const card = document.createElement('article');
+  card.className = 'mail-card';
+  const icon = document.createElement('div');
+  icon.className = 'mail-card__icon mail-card__icon--amber';
+  icon.textContent = '!';
+  const body = document.createElement('div');
+  body.className = 'mail-card__body';
+  const top = document.createElement('div');
+  top.className = 'mail-card__topline';
+  const sender = document.createElement('span');
+  sender.textContent = item.evidence?.sender?.name || item.evidence?.sender?.address || 'Mail';
+  const date = document.createElement('span');
+  date.textContent = item.evidence?.timestamp ? new Date(item.evidence.timestamp).toLocaleDateString('en-AU') : '';
+  top.append(sender, date);
+  const title = document.createElement('h3');
+  title.textContent = item.evidence?.subject || '(no subject)';
+  const summary = document.createElement('p');
+  summary.textContent = item.summary || item.importance?.reasons?.join(' ') || 'Review this message.';
+  const tag = document.createElement('span');
+  tag.className = 'signal-tag';
+  tag.textContent = item.classification?.category === 'security_review' ? 'Security review' : 'Important';
+  body.append(top, title, summary, tag);
+  card.append(icon, body);
+  return card;
+}
+
+async function loadImportant() {
+  importantEmpty.hidden = false;
+  importantEmpty.querySelector('h3').textContent = 'Checking Gmail…';
+  importantList.replaceChildren();
+  try {
+    const result = await api('/important');
+    importantCount.textContent = String(result.items.length);
+    importantEmpty.hidden = result.items.length > 0;
+    if (result.items.length === 0) {
+      importantEmpty.querySelector('h3').textContent = 'No important items found';
+      importantEmpty.querySelector('p').textContent = 'The bounded Gmail scan did not find review signals in the current result set.';
+    }
+    for (const item of result.items) importantList.append(renderImportantItem(item));
+  } catch (error) {
+    importantCount.textContent = '0';
+    importantEmpty.hidden = false;
+    importantEmpty.querySelector('h3').textContent = 'Important Mail unavailable';
+    importantEmpty.querySelector('p').textContent = connectionMessage(error.code);
+  }
+}
+
+function renderMailItem(item) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'mail-row';
+  card.dataset.messageId = item.id;
+  const main = document.createElement('span');
+  main.className = 'mail-row__main';
+  const sender = document.createElement('strong');
+  sender.textContent = item.sender?.name || item.sender?.address || 'Unknown sender';
+  const subject = document.createElement('span');
+  subject.textContent = item.subject || '(no subject)';
+  main.append(sender, subject);
+  const meta = document.createElement('span');
+  meta.className = 'mail-row__meta';
+  meta.textContent = item.timestamp ? new Date(item.timestamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '';
+  if (item.readState === 'unread') card.classList.add('mail-row--unread');
+  card.append(main, meta);
+  return card;
+}
+
+async function loadMail() {
+  mailEmpty.hidden = false;
+  mailEmpty.querySelector('h3').textContent = 'Checking Gmail…';
+  mailList.replaceChildren();
+  try {
+    const result = await api('/mail');
+    mailEmpty.hidden = result.items.length > 0;
+    if (result.items.length === 0) {
+      mailEmpty.querySelector('h3').textContent = 'No mail found';
+      mailEmpty.querySelector('p').textContent = 'No messages were returned by the bounded Gmail request.';
+    }
+    for (const item of result.items) mailList.append(renderMailItem(item));
+  } catch (error) {
+    mailEmpty.hidden = false;
+    mailEmpty.querySelector('h3').textContent = 'Mail unavailable';
+    mailEmpty.querySelector('p').textContent = connectionMessage(error.code);
+  }
+}
+
+mailList.addEventListener('click', async (event) => {
+  const row = event.target.closest('[data-message-id]');
+  if (!row) return;
+  mailDetail.hidden = false;
+  mailDetail.textContent = 'Explaining message…';
+  try {
+    const result = await api('/explain?messageId=' + encodeURIComponent(row.dataset.messageId));
+    const pieces = [result.summary];
+    if (result.actions?.length) pieces.push('Actions: ' + result.actions.join(' '));
+    if (result.dates?.length) pieces.push('Dates: ' + result.dates.join(', '));
+    if (result.amounts?.length) pieces.push('Amounts: ' + result.amounts.join(', '));
+    mailDetail.textContent = pieces.filter(Boolean).join('\n\n');
+  } catch (error) {
+    mailDetail.textContent = connectionMessage(error.code);
+  }
 });
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('IndexedDB is unavailable.'));
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(REMINDER_STORE)) {
-        db.createObjectStore(REMINDER_STORE, { keyPath: 'id' });
-      }
-      if (!db.objectStoreNames.contains(PEOPLE_STORE)) {
-        db.createObjectStore(PEOPLE_STORE, { keyPath: 'id' });
-      }
+      if (!db.objectStoreNames.contains(REMINDER_STORE)) db.createObjectStore(REMINDER_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(PEOPLE_STORE)) db.createObjectStore(PEOPLE_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error('Local pilot storage is unavailable.'));
+    request.onerror = () => reject(request.error || new Error('Local pilot storage is unavailable.'));
+    request.onblocked = () => reject(new Error('Local pilot storage is blocked.'));
   });
 }
 
-async function withStore(storeName, mode, action) {
+async function allRecords(storeName) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(storeName, mode);
-    const store = transaction.objectStore(storeName);
-    let result;
-    try {
-      result = action(store);
-    } catch (error) {
-      db.close();
-      reject(error);
-      return;
-    }
-    transaction.oncomplete = () => {
-      db.close();
-      resolve(result);
-    };
-    transaction.onerror = () => {
-      db.close();
-      reject(new Error('Local pilot storage transaction failed.'));
-    };
+    const transaction = db.transaction(storeName, 'readonly');
+    const request = transaction.objectStore(storeName).getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error('Could not read local records.'));
+    transaction.oncomplete = () => db.close();
+    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Could not read local records.')); };
   });
 }
 
-function allRecords(storeName) {
-  return new Promise(async (resolve, reject) => {
-    let db;
-    try {
-      db = await openDatabase();
-      const transaction = db.transaction(storeName, 'readonly');
-      const request = transaction.objectStore(storeName).getAll();
-      request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject(new Error('Could not read local pilot records.'));
-      transaction.oncomplete = () => db.close();
-    } catch (error) {
-      if (db) db.close();
-      reject(error);
-    }
+async function saveRecord(storeName, record) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, 'readwrite');
+    transaction.objectStore(storeName).put(record);
+    transaction.oncomplete = () => { db.close(); resolve(record); };
+    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Could not save local record.')); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Could not save local record.')); };
   });
 }
 
-function saveRecord(storeName, record) {
-  return withStore(storeName, 'readwrite', (store) => store.put(record));
-}
-
-function deleteRecord(storeName, id) {
-  return withStore(storeName, 'readwrite', (store) => store.delete(id));
+async function deleteRecord(storeName, id) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, 'readwrite');
+    transaction.objectStore(storeName).delete(id);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Could not delete local record.')); };
+  });
 }
 
 function makeId(prefix) {
-  const suffix = globalThis.crypto?.randomUUID
-    ? globalThis.crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const suffix = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   return `${prefix}-${suffix}`;
 }
 
@@ -152,45 +291,27 @@ function reminderStateLabel(state) {
 async function renderReminders() {
   const list = document.querySelector('#reminder-list');
   const empty = document.querySelector('#reminder-empty');
-  const total = document.querySelector('#reminder-count');
-  const openCount = document.querySelector('#open-count');
-  const waitingCount = document.querySelector('#waiting-count');
-
-  const reminders = (await allRecords(REMINDER_STORE)).sort((left, right) => {
-    if (left.state === 'done' && right.state !== 'done') return 1;
-    if (right.state === 'done' && left.state !== 'done') return -1;
-    return String(left.due || '9999-12-31').localeCompare(String(right.due || '9999-12-31'));
-  });
-
+  const reminders = (await allRecords(REMINDER_STORE)).sort((a, b) => String(a.due || '9999-12-31').localeCompare(String(b.due || '9999-12-31')));
   list.replaceChildren();
-  total.textContent = String(reminders.length);
-  openCount.textContent = String(reminders.filter((item) => item.state === 'open').length);
-  waitingCount.textContent = String(reminders.filter((item) => item.state === 'waiting').length);
+  document.querySelector('#reminder-count').textContent = String(reminders.length);
+  document.querySelector('#open-count').textContent = String(reminders.filter((item) => item.state === 'open').length);
+  document.querySelector('#waiting-count').textContent = String(reminders.filter((item) => item.state === 'waiting').length);
   empty.hidden = reminders.length > 0;
-
   for (const reminder of reminders) {
     const card = document.createElement('article');
     card.className = 'record-card';
-
     const body = document.createElement('div');
     body.className = 'record-card__body';
-
     const title = document.createElement('h3');
     title.textContent = reminder.title;
-    body.append(title);
-
     const meta = document.createElement('p');
     meta.className = 'record-meta';
-    const parts = [reminderStateLabel(reminder.state)];
-    if (reminder.due) parts.push(`Due ${reminder.due}`);
-    meta.textContent = parts.join(' · ');
-    body.append(meta);
-
+    meta.textContent = [reminderStateLabel(reminder.state), reminder.due ? `Due ${reminder.due}` : ''].filter(Boolean).join(' · ');
+    body.append(title, meta);
     const actions = document.createElement('div');
     actions.className = 'record-actions';
     if (reminder.state !== 'done') actions.append(createActionButton('Done', 'done-reminder', reminder.id));
     actions.append(createActionButton('Delete', 'delete-reminder', reminder.id));
-
     card.append(body, actions);
     list.append(card);
   }
@@ -199,35 +320,27 @@ async function renderReminders() {
 async function renderPeople() {
   const list = document.querySelector('#people-list');
   const empty = document.querySelector('#people-empty');
-  const total = document.querySelector('#people-count');
-  const people = (await allRecords(PEOPLE_STORE)).sort((left, right) => left.name.localeCompare(right.name));
-
+  const people = (await allRecords(PEOPLE_STORE)).sort((a, b) => a.name.localeCompare(b.name));
   list.replaceChildren();
-  total.textContent = String(people.length);
+  document.querySelector('#people-count').textContent = String(people.length);
   empty.hidden = people.length > 0;
-
   for (const person of people) {
     const card = document.createElement('article');
     card.className = 'record-card';
-
     const body = document.createElement('div');
     body.className = 'record-card__body';
-
     const name = document.createElement('h3');
     name.textContent = person.name;
     body.append(name);
-
     if (person.context) {
       const context = document.createElement('p');
       context.className = 'record-meta';
       context.textContent = person.context;
       body.append(context);
     }
-
     const actions = document.createElement('div');
     actions.className = 'record-actions';
     actions.append(createActionButton('Delete', 'delete-person', person.id));
-
     card.append(body, actions);
     list.append(card);
   }
@@ -235,42 +348,60 @@ async function renderPeople() {
 
 document.querySelector('#reminder-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.querySelector('#reminder-status');
   const title = document.querySelector('#reminder-title').value.trim();
   if (!title) return;
-  await saveRecord(REMINDER_STORE, {
-    id: makeId('reminder'),
-    title,
-    state: document.querySelector('#reminder-state').value === 'waiting' ? 'waiting' : 'open',
-    due: document.querySelector('#reminder-due').value || '',
-    createdAt: new Date().toISOString()
-  });
-  event.currentTarget.reset();
-  await renderReminders();
+  button.disabled = true;
+  status.textContent = 'Saving…';
+  try {
+    await saveRecord(REMINDER_STORE, {
+      id: makeId('reminder'),
+      title,
+      state: document.querySelector('#reminder-state').value === 'waiting' ? 'waiting' : 'open',
+      due: document.querySelector('#reminder-due').value || '',
+      createdAt: new Date().toISOString()
+    });
+    form.reset();
+    status.textContent = 'Reminder saved on this device.';
+    await renderReminders();
+  } catch {
+    status.textContent = 'Could not save this reminder on the device.';
+  } finally { button.disabled = false; }
 });
 
 document.querySelector('#person-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.querySelector('#people-status');
   const name = document.querySelector('#person-name').value.trim();
   if (!name) return;
-  await saveRecord(PEOPLE_STORE, {
-    id: makeId('person'),
-    name,
-    context: document.querySelector('#person-context').value.trim(),
-    createdAt: new Date().toISOString()
-  });
-  event.currentTarget.reset();
-  await renderPeople();
+  button.disabled = true;
+  status.textContent = 'Saving…';
+  try {
+    await saveRecord(PEOPLE_STORE, {
+      id: makeId('person'),
+      name,
+      context: document.querySelector('#person-context').value.trim(),
+      createdAt: new Date().toISOString()
+    });
+    form.reset();
+    status.textContent = 'Person saved on this device.';
+    await renderPeople();
+  } catch {
+    status.textContent = 'Could not save this person on the device.';
+  } finally { button.disabled = false; }
 });
 
 document.querySelector('#reminder-list').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const id = button.dataset.recordId;
-  if (button.dataset.action === 'delete-reminder') {
-    await deleteRecord(REMINDER_STORE, id);
-  } else if (button.dataset.action === 'done-reminder') {
-    const reminders = await allRecords(REMINDER_STORE);
-    const reminder = reminders.find((item) => item.id === id);
+  if (button.dataset.action === 'delete-reminder') await deleteRecord(REMINDER_STORE, id);
+  if (button.dataset.action === 'done-reminder') {
+    const reminder = (await allRecords(REMINDER_STORE)).find((item) => item.id === id);
     if (reminder) await saveRecord(REMINDER_STORE, { ...reminder, state: 'done' });
   }
   await renderReminders();
@@ -297,12 +428,8 @@ if (SpeechRecognition) {
       askInput.value = event.results[0][0].transcript;
       voiceStatus.textContent = 'Voice input captured. Review it before asking.';
     });
-    recognition.addEventListener('error', () => {
-      voiceStatus.textContent = 'Voice input was unavailable. You can keep typing.';
-    });
-    recognition.addEventListener('end', () => {
-      voiceButton.disabled = false;
-    });
+    recognition.addEventListener('error', () => { voiceStatus.textContent = 'Voice input was unavailable. You can keep typing.'; });
+    recognition.addEventListener('end', () => { voiceButton.disabled = false; });
     recognition.start();
   });
 }
@@ -313,7 +440,6 @@ window.addEventListener('beforeinstallprompt', (event) => {
   installButton.hidden = false;
   installHelp.textContent = 'This browser can install Life Agent as an app.';
 });
-
 installButton.addEventListener('click', async () => {
   if (!deferredInstallPrompt) return;
   deferredInstallPrompt.prompt();
@@ -321,7 +447,6 @@ installButton.addEventListener('click', async () => {
   deferredInstallPrompt = null;
   installButton.hidden = true;
 });
-
 if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
   installHelp.textContent = 'Life Agent is running from your Home Screen.';
   installButton.hidden = true;
@@ -336,8 +461,10 @@ if ('serviceWorker' in navigator) {
 }
 
 Promise.all([renderReminders(), renderPeople()]).catch(() => {
-  document.querySelector('#reminder-empty p').textContent = 'Local reminder storage is unavailable in this browser.';
-  document.querySelector('#people-empty p').textContent = 'Local people storage is unavailable in this browser.';
+  document.querySelector('#reminder-status').textContent = 'Local reminder storage is unavailable in this browser.';
+  document.querySelector('#people-status').textContent = 'Local people storage is unavailable in this browser.';
 });
 
-selectView('ask');
+const initialView = labels[window.location.hash.slice(1)] ? window.location.hash.slice(1) : 'ask';
+selectView(initialView);
+loadStatus();
