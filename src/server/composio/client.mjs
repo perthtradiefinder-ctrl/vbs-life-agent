@@ -3,7 +3,9 @@ const DEFAULT_API_BASE_URL = 'https://backend.composio.dev';
 const GMAIL_TOOL_ALLOWLIST = Object.freeze([
   'GMAIL_GET_PROFILE',
   'GMAIL_FETCH_EMAILS',
-  'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID'
+  'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID',
+  'GMAIL_CREATE_EMAIL_DRAFT',
+  'GMAIL_SEND_DRAFT'
 ]);
 
 function requireValue(value, name) {
@@ -147,6 +149,49 @@ export function createComposioClient({
           format: includeBody ? 'full' : 'metadata'
         }
       });
+    },
+
+    async createGmailDraft({ sessionId, recipientEmail, body, threadId } = {}) {
+      const args = {
+        user_id: 'me',
+        recipient_email: requireValue(recipientEmail, 'GMAIL_RECIPIENT_EMAIL'),
+        body: typeof body === 'string' ? body : '',
+        is_html: false
+      };
+      if (typeof threadId === 'string' && threadId.trim()) args.thread_id = threadId.trim();
+      const result = await executeTool({
+        sessionId,
+        toolSlug: 'GMAIL_CREATE_EMAIL_DRAFT',
+        arguments: args
+      });
+      const draftId = result?.id || result?.draft_id;
+      if (typeof draftId !== 'string' || !draftId) {
+        throw new ComposioGatewayError('Gmail draft was not created', { status: 502, code: 'draft_create_failed' });
+      }
+      return {
+        draftId,
+        messageId: result?.message?.id || result?.message_id || null,
+        threadId: result?.message?.threadId || result?.thread_id || threadId || null
+      };
+    },
+
+    async sendGmailDraft({ sessionId, draftId } = {}) {
+      const result = await executeTool({
+        sessionId,
+        toolSlug: 'GMAIL_SEND_DRAFT',
+        arguments: {
+          user_id: 'me',
+          draft_id: requireValue(draftId, 'GMAIL_DRAFT_ID')
+        }
+      });
+      const providerMessageId = result?.id || result?.message?.id || result?.message_id;
+      if (typeof providerMessageId !== 'string' || !providerMessageId) {
+        throw new ComposioGatewayError('Gmail draft send returned no message ID', { status: 502, code: 'draft_send_failed' });
+      }
+      return {
+        providerMessageId,
+        providerThreadId: result?.threadId || result?.message?.threadId || result?.thread_id || null
+      };
     }
   };
 }
