@@ -3,6 +3,8 @@ import { EmailProvider, EmailProviderError } from '../src/email/index.mjs';
 import { ApprovalAuthority, ApprovalError, computeApprovalHash, normalizeOutboundContent } from '../src/approval/index.mjs';
 import { PilotReplyWorkflow } from '../src/server/reply-workflow.mjs';
 
+const ACTOR = 'owner_gmail_pilot';
+
 class MemoryStore {
   records = new Map();
   async put(key, value) { this.records.set(key, structuredClone(value)); }
@@ -61,6 +63,7 @@ class SyntheticReplyProvider extends EmailProvider {
       idempotencyKey: args.idempotencyKey
     });
     if (this.behavior === 'ambiguous') throw new EmailProviderError('timeout', { retryable: true });
+    if (this.behavior === 'failed') throw new EmailProviderError('forbidden', { retryable: false });
     return {
       providerMessageId: 'sent-synthetic-reply',
       providerThreadId: 'provider-thread-invoice',
@@ -76,16 +79,44 @@ async function expectApprovalError(fn, code) {
   assert.equal(thrown.code, code);
 }
 
+async function buildApprovedWorkflow({ behavior = 'success', secretByte = 31 } = {}) {
+  const authority = new ApprovalAuthority({ secret: Buffer.alloc(32, secretByte) });
+  const provider = new SyntheticReplyProvider({ authority, behavior });
+  const store = new MemoryStore();
+  const workflow = new PilotReplyWorkflow({
+    provider,
+    approvalAuthority: authority,
+    store,
+    accountId: 'account_gmail_pilot'
+  });
+
+  const draft = await workflow.prepare({ messageId: 'message_gmail_invoice', actorId: ACTOR });
+  const edited = await workflow.edit({
+    draftId: draft.id,
+    body: 'Hi,\n\nThanks. I received the invoice and will review it before 2 October.\n\nRegards,\nNorm',
+    actorId: ACTOR
+  });
+  const review = await workflow.requestReview({ draftId: edited.id, actorId: ACTOR });
+  const approved = await workflow.approve({
+    approvalId: review.approval.id,
+    contentHash: review.approval.contentHash,
+    actorId: ACTOR
+  });
+
+  return { authority, provider, store, workflow, draft, edited, review, approved };
+}
+
 const authority = new ApprovalAuthority({ secret: Buffer.alloc(32, 31) });
 const provider = new SyntheticReplyProvider({ authority });
+const store = new MemoryStore();
 const workflow = new PilotReplyWorkflow({
   provider,
   approvalAuthority: authority,
-  store: new MemoryStore(),
+  store,
   accountId: 'account_gmail_pilot'
 });
 
-const draft = await workflow.prepare({ messageId: 'message_gmail_invoice' });
+const draft = await workflow.prepare({ messageId: 'message_gmail_invoice', actorId: ACTOR });
 assert.equal(draft.state, 'DRAFTED');
 assert.equal(draft.recipients.to[0].address, 'sender@synthetic.test');
 assert.equal(draft.subject, '');
@@ -95,63 +126,124 @@ assert.equal(provider.sendCalls, 0, 'Preparing a reply must not send or create a
 
 const edited = await workflow.edit({
   draftId: draft.id,
-  body: 'Hi,\n\nThanks. I received the invoice and will review it before 2 October.\n\nRegards,\nNorm'
+  body: 'Hi,\n\nThanks. I received the invoice and will review it before 2 October.\n\nRegards,\nNorm',
+  actorId: ACTOR
 });
 assert.equal(edited.state, 'DRAFTED');
 assert.notEqual(edited.contentHash, draft.contentHash);
 assert.equal(edited.version, 2);
 assert.equal(provider.sendCalls, 0);
 
-const review = await workflow.requestReview({ draftId: edited.id });
+const review = await workflow.requestReview({ draftId: edited.id, actorId: ACTOR });
 assert.equal(review.approval.state, 'REVIEW_REQUIRED');
 assert.equal(review.draft.state, 'REVIEW_REQUIRED');
 
 await expectApprovalError(
-  () => workflow.approve({ approvalId: review.approval.id, contentHash: '0'.repeat(64) }),
+  () => workflow.approve({ approvalId: review.approval.id, contentHash: '0'.repeat(64), actorId: ACTOR }),
   'content_changed'
 );
 assert.equal(provider.sendCalls, 0);
 
-const replacementReview = await workflow.requestReview({ draftId: edited.id });
+const replacementReview = await workflow.requestReview({ draftId: edited.id, actorId: ACTOR });
 const approved = await workflow.approve({
   approvalId: replacementReview.approval.id,
-  contentHash: replacementReview.approval.contentHash
+  contentHash: replacementReview.approval.contentHash,
+  actorId: ACTOR
 });
 assert.equal(approved.approval.state, 'APPROVED');
+assert.equal(approved.approval.approvedBy, ACTOR);
+assert.ok(Number.isSafeInteger(approved.approval.approvedAt));
 assert.equal(provider.sendCalls, 0, 'Approval alone must not send.');
 
-const sent = await workflow.send({ approvalId: approved.approval.id });
+const sent = await workflow.send({ approvalId: approved.approval.id, actorId: ACTOR });
 assert.equal(sent.state, 'SENT');
 assert.equal(sent.providerResult.providerMessageId, 'sent-synthetic-reply');
+assert.equal(sent.providerResult.providerThreadId, 'provider-thread-invoice');
 assert.equal(provider.sendCalls, 1);
 
-const sentAgain = await workflow.send({ approvalId: approved.approval.id });
+const sentAgain = await workflow.send({ approvalId: approved.approval.id, actorId: ACTOR });
 assert.equal(sentAgain.state, 'SENT');
 assert.equal(provider.sendCalls, 1, 'A completed approval must not send twice.');
 
-const ambiguousAuthority = new ApprovalAuthority({ secret: Buffer.alloc(32, 32) });
-const ambiguousProvider = new SyntheticReplyProvider({ authority: ambiguousAuthority, behavior: 'ambiguous' });
-const ambiguousWorkflow = new PilotReplyWorkflow({
-  provider: ambiguousProvider,
-  approvalAuthority: ambiguousAuthority,
-  store: new MemoryStore(),
-  accountId: 'account_gmail_pilot'
-});
-const ambiguousDraft = await ambiguousWorkflow.prepare({ messageId: 'message_gmail_invoice' });
-const ambiguousReview = await ambiguousWorkflow.requestReview({ draftId: ambiguousDraft.id });
-await ambiguousWorkflow.approve({
-  approvalId: ambiguousReview.approval.id,
-  contentHash: ambiguousReview.approval.contentHash
-});
+const audit = await workflow.listAudit({ limit: 100 });
+const eventTypes = audit.map((event) => event.eventType);
+for (const requiredEvent of [
+  'REPLY_PREPARED',
+  'REPLY_EDITED',
+  'REVIEW_REQUESTED',
+  'APPROVAL_INVALIDATED',
+  'APPROVAL_GRANTED',
+  'SEND_STARTED',
+  'SEND_SUCCEEDED'
+]) {
+  assert.ok(eventTypes.includes(requiredEvent), `Expected audit event ${requiredEvent}`);
+}
+assert.ok(audit.every((event) => event.actorId === ACTOR));
+assert.ok(audit.every((event) => Number.isSafeInteger(event.occurredAt)));
+
+const approvalAudit = audit.find((event) => event.eventType === 'APPROVAL_GRANTED');
+assert.equal(approvalAudit.approvalId, approved.approval.id);
+assert.equal(approvalAudit.contentHash, approved.approval.contentHash);
+assert.equal(approvalAudit.approvedBy, ACTOR);
+assert.ok(Number.isSafeInteger(approvalAudit.approvedAt));
+
+const sendAudit = audit.find((event) => event.eventType === 'SEND_SUCCEEDED');
+assert.equal(sendAudit.providerMessageId, 'sent-synthetic-reply');
+assert.equal(sendAudit.providerThreadId, 'provider-thread-invoice');
+assert.equal(sendAudit.contentHash, approved.approval.contentHash);
+
+const history = await workflow.listSentHistory({ limit: 20 });
+assert.equal(history.length, 1);
+assert.equal(history[0].result, 'SENT');
+assert.equal(history[0].actorId, ACTOR);
+assert.equal(history[0].approvedBy, ACTOR);
+assert.equal(history[0].contentHash, approved.approval.contentHash);
+assert.equal(history[0].providerMessageId, 'sent-synthetic-reply');
+assert.equal(history[0].providerThreadId, 'provider-thread-invoice');
+
+const publicAuditText = JSON.stringify({ audit, history }).toLowerCase();
+for (const forbidden of [
+  'sender@synthetic.test',
+  'pilot@synthetic.test',
+  'please review the attached invoice',
+  'thanks. i received the invoice',
+  'idempotencykey',
+  'approvalpermit',
+  'apikey',
+  'access_token',
+  'refresh_token',
+  'session_id',
+  'client_secret'
+]) {
+  assert.equal(publicAuditText.includes(forbidden), false, `Audit surface leaked forbidden content: ${forbidden}`);
+}
+
+const ambiguous = await buildApprovedWorkflow({ behavior: 'ambiguous', secretByte: 32 });
 await expectApprovalError(
-  () => ambiguousWorkflow.send({ approvalId: ambiguousReview.approval.id }),
+  () => ambiguous.workflow.send({ approvalId: ambiguous.approved.approval.id, actorId: ACTOR }),
   'send_ambiguous_reconciliation_required'
 );
-assert.equal(ambiguousProvider.sendCalls, 1);
+assert.equal(ambiguous.provider.sendCalls, 1);
+const ambiguousAudit = await ambiguous.workflow.listAudit({ limit: 100 });
+const ambiguousEvent = ambiguousAudit.find((event) => event.eventType === 'SEND_AMBIGUOUS');
+assert.ok(ambiguousEvent);
+assert.equal(ambiguousEvent.errorCode, 'timeout');
+assert.equal((await ambiguous.workflow.listSentHistory({ limit: 20 })).length, 0);
 await expectApprovalError(
-  () => ambiguousWorkflow.send({ approvalId: ambiguousReview.approval.id }),
+  () => ambiguous.workflow.send({ approvalId: ambiguous.approved.approval.id, actorId: ACTOR }),
   'explicit_approval_required'
 );
-assert.equal(ambiguousProvider.sendCalls, 1, 'Ambiguous sends must never be automatically replayed.');
+assert.equal(ambiguous.provider.sendCalls, 1, 'Ambiguous sends must never be automatically replayed.');
 
-console.log('COMPOSIO-04B reply workflow passed: prepare/edit/review/approve/send is exact-content gated, persistent-store compatible, idempotent after success, and fail-closed after ambiguous send.');
+const failed = await buildApprovedWorkflow({ behavior: 'failed', secretByte: 33 });
+await expectApprovalError(
+  () => failed.workflow.send({ approvalId: failed.approved.approval.id, actorId: ACTOR }),
+  'send_failed_new_approval_required'
+);
+const failedAudit = await failed.workflow.listAudit({ limit: 100 });
+const failedEvent = failedAudit.find((event) => event.eventType === 'SEND_FAILED');
+assert.ok(failedEvent);
+assert.equal(failedEvent.errorCode, 'forbidden');
+assert.equal((await failed.workflow.listSentHistory({ limit: 20 })).length, 0);
+
+console.log('COMPOSIO-04C reply workflow passed: immutable sanitized audit events record actor/hash/timestamps/provider IDs plus sent, failed and ambiguous outcomes without exposing email content or secrets.');
