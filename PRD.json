@@ -421,7 +421,7 @@
       "id": "COMPOSIO-04C",
       "section": "COMPOSIO",
       "title": "Audit Trail and Sent History",
-      "passes": false,
+      "passes": true,
       "blocked": false,
       "dependencies": [
         "COMPOSIO-04B"
@@ -446,14 +446,14 @@
         "Audit and history APIs remain session-gated, bounded and no-store",
         "The Mail UI provides Sent history and Audit trail with manual refresh"
       ],
-      "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending. Live iPhone UAT on 2026-09-30 verified Sent history after a real approved Gmail reply: the UI displayed the authenticated approver owner_gmail_pilot, exact content hash, send timestamp, provider message ID, provider thread ID and approval ID. Audit-trail UI evidence is the only remaining UAT item before marking passes=true."
+      "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending. Live iPhone UAT on 2026-09-30 verified Sent history after a real approved Gmail reply: the UI displayed the authenticated approver owner_gmail_pilot, exact content hash, send timestamp, provider message ID, provider thread ID and approval ID. Audit-trail UI evidence is the only remaining UAT item before marking passes=true. Final live iPhone UAT passed on 2026-09-30. Screenshots show Sent history with approver owner_gmail_pilot, exact content hash, send timestamp, provider Message ID, provider Thread ID and Approval ID. Audit trail shows Reply prepared -> Review requested -> Approval granted -> Send started -> Send succeeded, with the same content hash across the approved/send sequence and provider IDs on SEND_SUCCEEDED. No reply body, recipient address, token, API key, Composio session, approval permit or idempotency key is exposed in the audit UI."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_04c_sent_history_passed_audit_uat_pending",
-    "note": "COMPOSIO-04C Sent history passed live iPhone UAT. Audit trail display remains the final 04C verification."
+    "status": "composio_04c_passed_live_uat",
+    "note": "COMPOSIO-04C fully passed live iPhone UAT. Sent history and audit trail both verified in production."
   },
   "deferred_providers": [
     "outlook",
