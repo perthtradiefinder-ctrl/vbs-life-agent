@@ -3,7 +3,8 @@ import { getStore } from '@netlify/blobs';
 import { GmailOAuthFlow } from '../../src/server/gmail-oauth-flow.mjs';
 import { createComposioClient } from '../../src/server/composio/client.mjs';
 import { ComposioConnectFlow } from '../../src/server/composio-connect-flow.mjs';
-import { createPilotProvider, handlePilotRequest } from '../../src/server/pilot-runtime.mjs';
+import { ComposioOutlookConnectFlow } from '../../src/server/composio-outlook-connect-flow.mjs';
+import { createPilotOutlookProvider, createPilotProvider, handlePilotRequest } from '../../src/server/pilot-runtime.mjs';
 import { PilotReplyWorkflow } from '../../src/server/reply-workflow.mjs';
 import { ApprovalAuthority } from '../../src/approval/authority.mjs';
 import { AsyncCredentialVault } from '../../src/server/security/credential-vault.mjs';
@@ -13,6 +14,7 @@ import { AsyncSessionStore } from '../../src/server/security/session-store.mjs';
 type Services = {
   oauth: GmailOAuthFlow | null;
   connectionFlow: ComposioConnectFlow | null;
+  outlookConnectionFlow: ComposioOutlookConnectFlow | null;
   sessionStore: AsyncSessionStore;
   bootstrapRefreshToken: string;
   composioClient: ReturnType<typeof createComposioClient> | null;
@@ -127,9 +129,24 @@ function getServices(env: ReturnType<typeof readEnv>) {
       });
     }
 
+    let outlookConnectionFlow: ComposioOutlookConnectFlow | null = null;
+    if (composioClient && env.COMPOSIO_USER_ID && env.COMPOSIO_CONNECT_CALLBACK_URI) {
+      const baseCallback = new URL(env.COMPOSIO_CONNECT_CALLBACK_URI);
+      const outlookCallbackUrl = new URL('/api/pilot/outlook/connect/callback', baseCallback.origin).toString();
+      outlookConnectionFlow = new ComposioOutlookConnectFlow({
+        client: composioClient,
+        userId: env.COMPOSIO_USER_ID,
+        callbackUrl: outlookCallbackUrl,
+        credentialVault,
+        sessionStore,
+        stateSecret: security.sessionSecret
+      });
+    }
+
     services = {
       oauth,
       connectionFlow,
+      outlookConnectionFlow,
       sessionStore,
       bootstrapRefreshToken: env.GMAIL_REFRESH_TOKEN,
       composioClient,
@@ -381,6 +398,11 @@ export default async (request: Request) => {
       approvalAuthority: configured.approvalAuthority,
       fetchImpl: fetch
     });
+    const outlookProvider = createPilotOutlookProvider({
+      composioClient: configured.composioClient,
+      composioSessionProvider: configured.composioSessionProvider,
+      displayLabel: 'Connected Outlook account'
+    });
     const replyWorkflow = provider
       ? new PilotReplyWorkflow({
           provider,
@@ -395,8 +417,11 @@ export default async (request: Request) => {
       authenticate,
       oauth: configured.oauth,
       connectionFlow: configured.connectionFlow,
+      outlookConnectionFlow: configured.outlookConnectionFlow,
       providerMode: 'composio_session',
       provider,
+      outlookProvider,
+      outlookProviderMode: 'composio_session',
       replyWorkflow
     });
   }
@@ -407,6 +432,7 @@ export default async (request: Request) => {
     authenticate,
     oauth: configured.oauth,
     connectionFlow: configured.connectionFlow,
+    outlookConnectionFlow: configured.outlookConnectionFlow,
     providerMode: 'sealed_refresh_token',
     getProvider: async () => {
       if (!configured.oauth) return null;

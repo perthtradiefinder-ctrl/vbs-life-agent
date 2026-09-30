@@ -1,5 +1,21 @@
 # Progress
 
+## COMPOSIO-05A Outlook / Microsoft 365
+
+Status: **IMPLEMENTATION + LIVE READ-ONLY TOOL PROOF PASSED; production iPhone UAT pending.**
+
+- Outlook reuses the existing provider-neutral `EmailProvider` and `MailIntelligence` architecture.
+- Production Composio session allowlist adds only `OUTLOOK_GET_PROFILE`, `OUTLOOK_LIST_MESSAGES`, `OUTLOOK_GET_MESSAGE` and `OUTLOOK_LIST_MAIL_FOLDERS`.
+- Outlook send/update/delete/create-message capabilities are not enabled in 05A.
+- The PWA can connect Outlook, switch active mail provider between Gmail and Outlook, and route Mail / Important / Ask / Explain through the selected provider.
+- Gmail remains the only provider with the proven explicit approval/send workflow.
+- Outlook reads are bounded to 20 messages per Composio call; internal thread hydration is safely clamped to the same bound.
+- Selected Outlook HTML bodies are converted to plain text before intelligence analysis.
+- Provider choice is kept in-memory only; no `localStorage` or `sessionStorage` persistence was introduced.
+- Live read-only Composio proof passed: Microsoft profile retrieved; Inbox confirmed empty; folder counts confirmed Sent Items contains 1 message; that Sent Items message was retrieved via bounded metadata and selected full-message read.
+- CI run `274` at `b376d19a081c5bf034cb23f3df9b3b548bc4ad2f` passed `npm test`.
+- The private Composio Outlook connection used for tool proof is separate from the Life Agent production Platform connection. Production UAT requires one Outlook authorization from the deployed Life Agent.
+
 ## COMPOSIO-04C audit trail and sent history
 
 Status: **PASSED in production by live iPhone UAT.**
@@ -90,7 +106,7 @@ Production activation still requires the existing Netlify server to receive its 
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current directed story: COMPOSIO-04C — Audit Trail + Sent History — PASSED in production
+- Current directed story: COMPOSIO-05A — Outlook / Microsoft 365 connect + bounded read/search — implementation/live-tool proof passed; production iPhone UAT pending
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending

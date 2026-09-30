@@ -7,10 +7,16 @@ import {
   GMAIL_SEND_SCOPE,
   refreshGmailAccessToken
 } from '../email/gmail/index.mjs';
+import {
+  ComposioOutlookTransport,
+  OutlookEmailProvider,
+  GRAPH_MAIL_READ_SCOPE
+} from '../email/outlook/index.mjs';
 import { MailIntelligence } from '../intelligence/index.mjs';
 import { ApprovalError } from '../approval/service.mjs';
 
 const ACCOUNT_ID = 'account_gmail_pilot';
+const OUTLOOK_ACCOUNT_ID = 'account_outlook_pilot';
 
 function json(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -22,7 +28,7 @@ function json(payload, status = 200) {
   });
 }
 
-function safeError(error) {
+function safeError(error, providerName = 'gmail') {
   if (error instanceof ApprovalError) {
     const status = [
       'content_changed',
@@ -37,13 +43,14 @@ function safeError(error) {
     return json({ error: error.code }, status);
   }
   if (error instanceof EmailProviderError) {
-    if (error.category === 'unauthorized') return json({ error: 'gmail_authorization_required' }, 401);
-    if (error.category === 'forbidden') return json({ error: 'gmail_read_scope_required' }, 403);
-    if (error.category === 'rate_limited') return json({ error: 'gmail_rate_limited' }, 429);
+    const prefix = providerName === 'outlook' ? 'outlook' : 'gmail';
+    if (error.category === 'unauthorized') return json({ error: `${prefix}_authorization_required` }, 401);
+    if (error.category === 'forbidden') return json({ error: `${prefix}_read_scope_required` }, 403);
+    if (error.category === 'rate_limited') return json({ error: `${prefix}_rate_limited` }, 429);
     if (error.category === 'not_found') return json({ error: 'mail_not_found' }, 404);
     if (error.category === 'invalid_request') return json({ error: 'invalid_request' }, 400);
     if (error.category === 'not_supported') return json({ error: 'mail_operation_not_supported' }, 400);
-    return json({ error: 'gmail_temporarily_unavailable' }, error.retryable ? 503 : 500);
+    return json({ error: `${prefix}_temporarily_unavailable` }, error.retryable ? 503 : 500);
   }
   return json({ error: 'pilot_api_error' }, 500);
 }
@@ -100,6 +107,27 @@ export function createPilotProvider({
   });
 }
 
+export function createPilotOutlookProvider({
+  composioClient = null,
+  composioSessionId = null,
+  composioSessionProvider = null,
+  displayLabel = 'Connected Outlook account',
+  providerAccountId = 'me'
+} = {}) {
+  if (!composioClient || (!composioSessionId && !composioSessionProvider)) return null;
+  return new OutlookEmailProvider({
+    accountId: OUTLOOK_ACCOUNT_ID,
+    displayLabel,
+    providerAccountId,
+    scopes: [GRAPH_MAIL_READ_SCOPE],
+    transport: new ComposioOutlookTransport({
+      client: composioClient,
+      sessionId: composioSessionId,
+      sessionProvider: composioSessionProvider
+    })
+  });
+}
+
 function normalizeMailItem(message) {
   return {
     id: message.id,
@@ -139,11 +167,25 @@ export async function handlePilotRequest(request, {
   authenticate = null,
   oauth = null,
   connectionFlow = null,
-  replyWorkflow = null
+  replyWorkflow = null,
+  outlookProvider = null,
+  outlookConnectionFlow = null,
+  outlookProviderMode = 'composio_session',
+  outlookAccountId = OUTLOOK_ACCOUNT_ID
 } = {}) {
+  let route = '';
   try {
     const url = new URL(request.url);
-    const route = url.pathname.replace(/^\/api\/pilot\/?/, '');
+    route = url.pathname.replace(/^\/api\/pilot\/?/, '');
+
+    if (route === 'outlook/connect/start' && request.method === 'GET') {
+      if (!outlookConnectionFlow || typeof outlookConnectionFlow.start !== 'function') return json({ error: 'outlook_connection_unavailable' }, 503);
+      return outlookConnectionFlow.start(request);
+    }
+    if (route === 'outlook/connect/callback' && request.method === 'GET') {
+      if (!outlookConnectionFlow || typeof outlookConnectionFlow.callback !== 'function') return json({ error: 'outlook_connection_unavailable' }, 503);
+      return outlookConnectionFlow.callback(request);
+    }
 
     if ((route === 'connect/start' || route === 'oauth/start') && request.method === 'GET') {
       if (connectionFlow && typeof connectionFlow.start === 'function') return connectionFlow.start(request);
@@ -166,6 +208,80 @@ export async function handlePilotRequest(request, {
       if (connectionFlow && typeof connectionFlow.disconnect === 'function') return connectionFlow.disconnect(request, session);
       if (oauth && typeof oauth.disconnect === 'function') return oauth.disconnect(request, session);
       return json({ error: 'connection_unavailable' }, 503);
+    }
+
+    if (route === 'outlook/status' && request.method === 'GET') {
+      if (!outlookProvider) {
+        return json({
+          provider: 'outlook',
+          status: 'setup_required',
+          credentialMode: null,
+          message: 'Outlook is not connected to this Life Agent yet.'
+        });
+      }
+      await outlookProvider.health();
+      return json({
+        provider: 'outlook',
+        status: 'connected',
+        credentialMode: outlookProviderMode,
+        message: 'Outlook read access is available through the secure server.'
+      });
+    }
+
+    if (route.startsWith('outlook/') && !outlookProvider) {
+      return json({
+        error: 'outlook_setup_required',
+        message: 'Connect Outlook from the Account Centre first.'
+      }, 503);
+    }
+
+    if (route === 'outlook/mail' && request.method === 'GET') {
+      const result = await outlookProvider.search({ accountId: outlookAccountId, query: '', limit: 10 });
+      return json({
+        provider: 'outlook',
+        items: result.items.slice(0, 10).map(normalizeMailItem),
+        nextCursor: result.nextCursor || null
+      });
+    }
+
+    if (route === 'outlook/important' && request.method === 'GET') {
+      const intelligence = new MailIntelligence({ provider: outlookProvider });
+      const items = await intelligence.importantMail({ accountId: outlookAccountId, limit: 8 });
+      return json({
+        provider: 'outlook',
+        items: items.slice(0, 8).map((item) => ({
+          summary: item.summary,
+          classification: item.classification,
+          actions: item.actions,
+          dates: item.dates,
+          amounts: item.amounts,
+          suspiciousIndicators: item.suspiciousIndicators,
+          suspiciousVerdict: item.suspiciousVerdict,
+          importance: item.importance,
+          evidence: item.evidence
+        }))
+      });
+    }
+
+    if (route === 'outlook/ask' && request.method === 'POST') {
+      const raw = await request.text();
+      if (raw.length > 2000) throw new EmailProviderError('invalid_request');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
+      const question = requireQuestion(body.question);
+      const intelligence = new MailIntelligence({ provider: outlookProvider });
+      return json(await intelligence.answer({
+        accountId: outlookAccountId,
+        question,
+        limit: 5
+      }));
+    }
+
+    if (route === 'outlook/explain' && request.method === 'GET') {
+      const messageId = url.searchParams.get('messageId');
+      if (!messageId || messageId.length > 240) throw new EmailProviderError('invalid_request');
+      const intelligence = new MailIntelligence({ provider: outlookProvider });
+      return json(await intelligence.explainMessage({ accountId: outlookAccountId, messageId }));
     }
 
     const provider = injectedProvider || (typeof getProvider === 'function'
@@ -310,6 +426,6 @@ export async function handlePilotRequest(request, {
 
     return json({ error: 'not_found' }, 404);
   } catch (error) {
-    return safeError(error);
+    return safeError(error, route.startsWith('outlook/') ? 'outlook' : 'gmail');
   }
 }

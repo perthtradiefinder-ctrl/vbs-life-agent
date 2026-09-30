@@ -8,6 +8,18 @@ const GMAIL_TOOL_ALLOWLIST = Object.freeze([
   'GMAIL_SEND_DRAFT'
 ]);
 
+const OUTLOOK_TOOL_ALLOWLIST = Object.freeze([
+  'OUTLOOK_GET_PROFILE',
+  'OUTLOOK_LIST_MESSAGES',
+  'OUTLOOK_GET_MESSAGE',
+  'OUTLOOK_LIST_MAIL_FOLDERS'
+]);
+
+const COMPOSIO_TOOL_ALLOWLIST = Object.freeze([
+  ...GMAIL_TOOL_ALLOWLIST,
+  ...OUTLOOK_TOOL_ALLOWLIST
+]);
+
 function requireValue(value, name) {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`${name} is required`);
@@ -73,7 +85,7 @@ export function createComposioClient({
   }
 
   async function executeTool({ sessionId, toolSlug, arguments: toolArguments = {} }) {
-    if (!GMAIL_TOOL_ALLOWLIST.includes(toolSlug)) {
+    if (!COMPOSIO_TOOL_ALLOWLIST.includes(toolSlug)) {
       throw new ComposioGatewayError('Composio tool is not allowlisted', { status: 403, code: 'tool_not_allowed' });
     }
     const payload = await request(
@@ -92,8 +104,11 @@ export function createComposioClient({
         method: 'POST',
         body: {
           user_id: requireValue(userId, 'COMPOSIO_USER_ID'),
-          toolkits: { enable: ['gmail'] },
-          tools: { gmail: { enable: GMAIL_TOOL_ALLOWLIST } },
+          toolkits: { enable: ['gmail', 'outlook'] },
+          tools: {
+            gmail: { enable: GMAIL_TOOL_ALLOWLIST },
+            outlook: { enable: OUTLOOK_TOOL_ALLOWLIST }
+          },
           manage_connections: {
             enable: true,
             enable_wait_for_connections: false,
@@ -106,6 +121,16 @@ export function createComposioClient({
 
     async createGmailLink({ sessionId, alias, callbackUrl } = {}) {
       const body = { toolkit: 'gmail' };
+      if (typeof alias === 'string' && alias.trim()) body.alias = alias.trim();
+      if (callbackUrl) body.callback_url = callbackUrl;
+      return request(`/api/v3.1/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/link`, {
+        method: 'POST',
+        body
+      });
+    },
+
+    async createOutlookLink({ sessionId, alias, callbackUrl } = {}) {
+      const body = { toolkit: 'outlook' };
       if (typeof alias === 'string' && alias.trim()) body.alias = alias.trim();
       if (callbackUrl) body.callback_url = callbackUrl;
       return request(`/api/v3.1/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/link`, {
@@ -147,6 +172,134 @@ export function createComposioClient({
           user_id: 'me',
           message_id: requireValue(messageId, 'GMAIL_MESSAGE_ID'),
           format: includeBody ? 'full' : 'metadata'
+        }
+      });
+    },
+
+    async executeOutlookProfile({ sessionId } = {}) {
+      return executeTool({
+        sessionId,
+        toolSlug: 'OUTLOOK_GET_PROFILE',
+        arguments: {
+          user_id: 'me',
+          select: ['id', 'displayName', 'mail', 'userPrincipalName']
+        }
+      });
+    },
+
+    async listOutlookMessages({
+      sessionId,
+      top = 10,
+      search = '',
+      pageToken,
+      conversationId,
+      folder = 'allfolders'
+    } = {}) {
+      if (!Number.isSafeInteger(top) || top < 1 || top > 20) {
+        throw new ComposioGatewayError('Outlook page size is outside the bounded range', { status: 400, code: 'invalid_page_size' });
+      }
+      const args = {
+        user_id: 'me',
+        folder,
+        top,
+        response_detail: 'minimal',
+        select: [
+          'id',
+          'subject',
+          'from',
+          'sender',
+          'toRecipients',
+          'ccRecipients',
+          'bccRecipients',
+          'receivedDateTime',
+          'sentDateTime',
+          'bodyPreview',
+          'isRead',
+          'isDraft',
+          'hasAttachments',
+          'conversationId',
+          'parentFolderId',
+          'internetMessageId'
+        ]
+      };
+      if (typeof search === 'string' && search.trim()) {
+        args.search = search.trim();
+        delete args.orderby;
+      } else {
+        args.orderby = ['receivedDateTime desc'];
+      }
+      if (typeof pageToken === 'string' && pageToken) args.page_token = pageToken;
+      if (typeof conversationId === 'string' && conversationId) args.conversation_id = conversationId;
+      return executeTool({
+        sessionId,
+        toolSlug: 'OUTLOOK_LIST_MESSAGES',
+        arguments: args
+      });
+    },
+
+    async listOutlookFolders({ sessionId, top = 20, pageToken } = {}) {
+      if (!Number.isSafeInteger(top) || top < 1 || top > 50) {
+        throw new ComposioGatewayError('Outlook folder page size is outside the bounded range', { status: 400, code: 'invalid_page_size' });
+      }
+      const args = {
+        user_id: 'me',
+        top,
+        include_hidden_folders: false,
+        select: ['id', 'displayName', 'unreadItemCount', 'totalItemCount', 'isHidden']
+      };
+      if (typeof pageToken === 'string' && pageToken) args.page_token = pageToken;
+      return executeTool({
+        sessionId,
+        toolSlug: 'OUTLOOK_LIST_MAIL_FOLDERS',
+        arguments: args
+      });
+    },
+
+    async fetchOutlookMessage({ sessionId, messageId, includeBody = false } = {}) {
+      return executeTool({
+        sessionId,
+        toolSlug: 'OUTLOOK_GET_MESSAGE',
+        arguments: {
+          user_id: 'me',
+          message_id: requireValue(messageId, 'OUTLOOK_MESSAGE_ID'),
+          select: includeBody
+            ? [
+                'id',
+                'subject',
+                'from',
+                'sender',
+                'toRecipients',
+                'ccRecipients',
+                'bccRecipients',
+                'receivedDateTime',
+                'sentDateTime',
+                'body',
+                'bodyPreview',
+                'isRead',
+                'isDraft',
+                'hasAttachments',
+                'conversationId',
+                'parentFolderId',
+                'internetMessageId'
+              ]
+            : [
+                'id',
+                'subject',
+                'from',
+                'sender',
+                'toRecipients',
+                'ccRecipients',
+                'bccRecipients',
+                'receivedDateTime',
+                'sentDateTime',
+                'bodyPreview',
+                'isRead',
+                'isDraft',
+                'hasAttachments',
+                'conversationId',
+                'parentFolderId',
+                'internetMessageId'
+              ]
         }
       });
     },
@@ -196,4 +349,4 @@ export function createComposioClient({
   };
 }
 
-export { GMAIL_TOOL_ALLOWLIST };
+export { GMAIL_TOOL_ALLOWLIST, OUTLOOK_TOOL_ALLOWLIST, COMPOSIO_TOOL_ALLOWLIST };

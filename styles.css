@@ -1113,3 +1113,31 @@ button:disabled {
   font-size: 0.7rem;
   overflow-wrap: anywhere;
 }
+
+
+/* COMPOSIO-05A multi-provider mail controls */
+.provider-row__actions {
+  display: flex;
+  flex: 0 0 auto !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.provider-use {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 9px;
+  color: var(--purple);
+  background: var(--purple-soft);
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .provider-row__actions {
+    max-width: 120px;
+    flex-wrap: wrap;
+  }
+}

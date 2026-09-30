@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -447,13 +447,45 @@
         "The Mail UI provides Sent history and Audit trail with manual refresh"
       ],
       "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending. Live iPhone UAT on 2026-09-30 verified Sent history after a real approved Gmail reply: the UI displayed the authenticated approver owner_gmail_pilot, exact content hash, send timestamp, provider message ID, provider thread ID and approval ID. Audit-trail UI evidence is the only remaining UAT item before marking passes=true. Final live iPhone UAT passed on 2026-09-30. Screenshots show Sent history with approver owner_gmail_pilot, exact content hash, send timestamp, provider Message ID, provider Thread ID and Approval ID. Audit trail shows Reply prepared -> Review requested -> Approval granted -> Send started -> Send succeeded, with the same content hash across the approved/send sequence and provider IDs on SEND_SUCCEEDED. No reply body, recipient address, token, API key, Composio session, approval permit or idempotency key is exposed in the audit UI."
+    },
+    {
+      "id": "COMPOSIO-05A",
+      "section": "COMPOSIO",
+      "title": "Outlook / Microsoft 365 connect and bounded read/search",
+      "passes": false,
+      "blocked": false,
+      "dependencies": [
+        "COMPOSIO-04C"
+      ],
+      "verification": [
+        "Composio Outlook connection ACTIVE in tool proof environment",
+        "Live OUTLOOK_GET_PROFILE read-only call",
+        "Live bounded Outlook Inbox query",
+        "Live Outlook folder-count query",
+        "Live selected Sent Items message metadata and full-message read",
+        "Full npm test suite",
+        "iPhone Platform Outlook connect + Mail + Explain UAT"
+      ],
+      "acceptance": [
+        "Outlook uses the existing provider-neutral EmailProvider and MailIntelligence boundaries",
+        "Production connection flow uses the existing Composio Platform project and Life Agent session model",
+        "Outlook Composio session allowlist contains only OUTLOOK_GET_PROFILE, OUTLOOK_LIST_MESSAGES, OUTLOOK_GET_MESSAGE and OUTLOOK_LIST_MAIL_FOLDERS",
+        "No Outlook send, update, delete or create-message tool is enabled in 05A",
+        "Mail, Important, Ask and Explain can route through Outlook without changing the proven Gmail workflow",
+        "Gmail remains the only provider with approved reply/send authority in 05A",
+        "Outlook list/search is bounded to 20 messages per Composio call",
+        "Selected Outlook HTML message bodies are normalized to plain text before intelligence analysis",
+        "Provider selection is not persisted in localStorage/sessionStorage",
+        "Production iPhone can connect Outlook, switch to Outlook, list the available mailbox message and Explain it"
+      ],
+      "evidence": "Implementation complete on feature/composio-05a-outlook-read. Live read-only Composio proof: OUTLOOK_GET_PROFILE returned the authenticated Microsoft profile; Inbox query returned zero messages; folder inventory confirmed Inbox 0 and Sent Items 1; the one Sent Items message was retrieved by bounded metadata query and OUTLOOK_GET_MESSAGE without modifying mailbox state. CI run 274 passed npm test at b376d19a081c5bf034cb23f3df9b3b548bc4ad2f. Production Platform Outlook connection/iPhone UAT remains pending after deployment. The ChatGPT-hosted private Outlook connection used for live proof is not treated as the production Life Agent Platform connection."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_04c_passed_live_uat",
-    "note": "COMPOSIO-04C fully passed live iPhone UAT. Sent history and audit trail both verified in production."
+    "status": "composio_05a_ready_for_production_outlook_uat",
+    "note": "Outlook 05A implementation and live read-only tool proof passed. Deploy, then connect Outlook once inside the Life Agent Platform flow and complete iPhone Mail/Explain UAT."
   },
   "deferred_providers": [
     "outlook",

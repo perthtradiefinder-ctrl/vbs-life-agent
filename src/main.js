@@ -20,6 +20,13 @@ const gmailStatus = document.querySelector('#gmail-status');
 const gmailStatusText = document.querySelector('#gmail-status-text');
 const gmailConnect = document.querySelector('#gmail-connect');
 const gmailDisconnect = document.querySelector('#gmail-disconnect');
+const gmailUse = document.querySelector('#gmail-use');
+const outlookStatus = document.querySelector('#outlook-status');
+const outlookConnect = document.querySelector('#outlook-connect');
+const outlookUse = document.querySelector('#outlook-use');
+const mailProviderPill = document.querySelector('#mail-provider-pill');
+const activeProviderTitle = document.querySelector('#active-provider-title');
+const mailActivitySections = [...document.querySelectorAll('.mail-activity')];
 const importantList = document.querySelector('#important-list');
 const importantEmpty = document.querySelector('#important-empty');
 const importantCount = document.querySelector('#important-count');
@@ -33,13 +40,62 @@ const auditEmpty = document.querySelector('#audit-empty');
 const activityRefresh = document.querySelector('#activity-refresh');
 
 let deferredInstallPrompt = null;
+let gmailConnected = false;
+let outlookConnected = false;
+let activeProvider = 'gmail';
 let pilotConnected = false;
 let activeView = 'ask';
 let importantLoadPromise = null;
 let importantLoadedAt = 0;
 const IMPORTANT_CACHE_MS = 15000;
-const oauthOutcome = new URLSearchParams(window.location.search).get('gmail');
-if (oauthOutcome) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+const connectionParams = new URLSearchParams(window.location.search);
+const oauthOutcome = connectionParams.get('gmail');
+const outlookOutcome = connectionParams.get('outlook');
+if (oauthOutcome || outlookOutcome) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+
+function providerLabel() {
+  return activeProvider === 'outlook' ? 'Outlook' : 'Gmail';
+}
+
+function providerPath(path) {
+  return activeProvider === 'outlook' ? '/outlook' + path : path;
+}
+
+function providerApi(path, options = {}) {
+  return api(providerPath(path), options);
+}
+
+function updateProviderUI() {
+  pilotConnected = activeProvider === 'outlook' ? outlookConnected : gmailConnected;
+  if (mailProviderPill) mailProviderPill.textContent = providerLabel();
+  if (activeProviderTitle) activeProviderTitle.textContent = `${providerLabel()} is the active mail provider`;
+
+  if (gmailUse) gmailUse.hidden = !gmailConnected || activeProvider === 'gmail';
+  if (outlookUse) outlookUse.hidden = !outlookConnected || activeProvider === 'outlook';
+  if (outlookConnect) outlookConnect.hidden = outlookConnected;
+  for (const section of mailActivitySections) section.hidden = activeProvider !== 'gmail';
+
+  gmailStatusText.textContent = pilotConnected
+    ? `${providerLabel()} read access is available through the secure server.`
+    : `${providerLabel()} is not connected yet.`;
+}
+
+function activateProvider(provider) {
+  if (provider === 'outlook' && !outlookConnected) return;
+  if (provider === 'gmail' && !gmailConnected) return;
+  activeProvider = provider;
+  importantLoadedAt = 0;
+  importantLoadPromise = null;
+  importantList.replaceChildren();
+  mailList.replaceChildren();
+  mailDetail.hidden = true;
+  updateProviderUI();
+  if (activeView === 'important') loadImportant({ force: true });
+  if (activeView === 'mail') {
+    loadMail();
+    loadReplyActivity();
+  }
+}
 
 function selectView(view) {
   activeView = labels[view] ? view : 'ask';
@@ -98,12 +154,16 @@ async function api(path, options = {}) {
 }
 
 function connectionMessage(code) {
-  if (code === 'authentication_required') return 'Connect Gmail to start the secure private pilot.';
-  if (code === 'gmail_read_scope_required') return 'Gmail is connected, but the secure server needs gmail.readonly permission.';
-  if (code === 'gmail_authorization_required') return 'The Gmail server credential has expired or needs re-authorisation.';
+  if (code === 'authentication_required') return 'Connect a mail account to start the secure private pilot.';
+  if (code === 'gmail_read_scope_required') return 'Gmail is connected, but the secure server needs Gmail read permission.';
+  if (code === 'gmail_authorization_required') return 'The Gmail connection needs re-authorisation.';
   if (code === 'gmail_setup_required') return 'Gmail read access still needs to be configured on the secure server.';
-  if (code === 'request_timeout') return 'Gmail took too long to respond. Try again.';
-  return 'Gmail is temporarily unavailable. Check the secure server connection.';
+  if (code === 'outlook_read_scope_required') return 'Outlook is connected, but the secure server needs Microsoft Mail.Read permission.';
+  if (code === 'outlook_authorization_required') return 'The Outlook connection needs re-authorisation.';
+  if (code === 'outlook_setup_required') return 'Connect Outlook from the Account Centre first.';
+  if (code === 'request_timeout') return `${providerLabel()} took too long to respond. Try again.`;
+  if (code === 'outlook_temporarily_unavailable') return 'Outlook is temporarily unavailable. Check the secure server connection.';
+  return `${providerLabel()} is temporarily unavailable. Check the secure server connection.`;
 }
 
 function replyMessage(code) {
@@ -225,31 +285,48 @@ async function prepareReply(messageId) {
 }
 
 async function loadStatus() {
+  let gmailStatusResult = null;
+  let outlookStatusResult = null;
+
   try {
-    const status = await api('/status');
-    pilotConnected = status.status === 'connected';
-    gmailStatus.textContent = pilotConnected ? 'Connected' : 'Setup required';
-    gmailStatus.className = pilotConnected ? 'availability availability--ready' : 'availability availability--muted';
-    gmailStatusText.textContent = status.message;
-    gmailConnect.hidden = pilotConnected;
-    gmailDisconnect.hidden = !pilotConnected;
-    gmailDisconnect.textContent = status.credentialMode === 'composio_session' ? 'Sign out' : 'Disconnect Gmail';
-    if (pilotConnected) {
-      if (activeView === 'important') loadImportant();
-      if (activeView === 'mail') {
-        loadMail();
-        loadReplyActivity();
-      }
+    gmailStatusResult = await api('/status');
+    gmailConnected = gmailStatusResult.status === 'connected';
+  } catch {
+    gmailConnected = false;
+  }
+
+  try {
+    outlookStatusResult = await api('/outlook/status');
+    outlookConnected = outlookStatusResult.status === 'connected';
+  } catch {
+    outlookConnected = false;
+  }
+
+  gmailStatus.textContent = gmailConnected ? 'Connected' : 'Not connected';
+  gmailStatus.className = gmailConnected ? 'availability availability--ready' : 'availability availability--muted';
+  outlookStatus.textContent = outlookConnected ? 'Connected' : 'Not connected';
+  outlookStatus.className = outlookConnected ? 'availability availability--ready' : 'availability availability--muted';
+
+  gmailConnect.hidden = gmailConnected;
+  gmailDisconnect.hidden = !gmailConnected;
+  gmailDisconnect.textContent = gmailStatusResult?.credentialMode === 'composio_session' ? 'Sign out' : 'Disconnect Gmail';
+
+  if (activeProvider === 'outlook' && !outlookConnected && gmailConnected) activeProvider = 'gmail';
+  if (activeProvider === 'gmail' && !gmailConnected && outlookConnected) activeProvider = 'outlook';
+  updateProviderUI();
+
+  if (!gmailConnected && oauthOutcome === 'failed') {
+    gmailStatusText.textContent = 'Gmail connection was not completed. Try Connect Gmail again.';
+  } else if (!outlookConnected && outlookOutcome === 'failed') {
+    gmailStatusText.textContent = 'Outlook connection was not completed. Try Connect Outlook again.';
+  }
+
+  if (pilotConnected) {
+    if (activeView === 'important') loadImportant({ force: true });
+    if (activeView === 'mail') {
+      loadMail();
+      loadReplyActivity();
     }
-  } catch (error) {
-    pilotConnected = false;
-    gmailStatus.textContent = 'Unavailable';
-    gmailStatus.className = 'availability availability--muted';
-    gmailStatusText.textContent = oauthOutcome === 'failed'
-      ? 'Gmail connection was not completed. Try Connect Gmail again.'
-      : connectionMessage(error.code);
-    gmailConnect.hidden = false;
-    gmailDisconnect.hidden = true;
   }
 }
 
@@ -259,11 +336,24 @@ gmailConnect.addEventListener('click', () => {
   window.location.assign(API_BASE + '/connect/start');
 });
 
+if (outlookConnect) {
+  outlookConnect.addEventListener('click', () => {
+    outlookConnect.disabled = true;
+    gmailStatusText.textContent = 'Opening Microsoft’s secure consent screen…';
+    window.location.assign(API_BASE + '/outlook/connect/start');
+  });
+}
+
+if (gmailUse) gmailUse.addEventListener('click', () => activateProvider('gmail'));
+if (outlookUse) outlookUse.addEventListener('click', () => activateProvider('outlook'));
+
 gmailDisconnect.addEventListener('click', async () => {
   gmailDisconnect.disabled = true;
   gmailStatusText.textContent = 'Disconnecting Gmail…';
   try {
     const result = await api('/connect/disconnect', { method: 'POST', body: '{}' });
+    gmailConnected = false;
+    outlookConnected = false;
     pilotConnected = false;
     gmailStatus.textContent = 'Disconnected';
     gmailStatus.className = 'availability availability--muted';
@@ -306,10 +396,10 @@ async function showExplanation(messageId) {
   mailDetail.replaceChildren();
   const loading = document.createElement('p');
   loading.className = 'mail-detail__loading';
-  loading.textContent = 'Explaining message from Gmail evidence…';
+  loading.textContent = `Explaining message from ${providerLabel()} evidence…`;
   mailDetail.append(loading);
   try {
-    const result = await api('/explain?messageId=' + encodeURIComponent(messageId));
+    const result = await providerApi('/explain?messageId=' + encodeURIComponent(messageId));
     mailDetail.replaceChildren();
 
     const heading = document.createElement('div');
@@ -350,13 +440,15 @@ async function showExplanation(messageId) {
       result.evidence?.timestamp ? new Date(result.evidence.timestamp).toLocaleString('en-AU') : ''
     ].filter(Boolean).join(' · ');
 
-    const reply = document.createElement('button');
-    reply.type = 'button';
-    reply.className = 'primary-button mail-detail__reply';
-    reply.textContent = 'Draft reply';
-    reply.dataset.replyMessageId = messageId;
-
-    mailDetail.append(heading, summary, facts, evidence, reply);
+    mailDetail.append(heading, summary, facts, evidence);
+    if (activeProvider === 'gmail') {
+      const reply = document.createElement('button');
+      reply.type = 'button';
+      reply.className = 'primary-button mail-detail__reply';
+      reply.textContent = 'Draft reply';
+      reply.dataset.replyMessageId = messageId;
+      mailDetail.append(reply);
+    }
     mailDetail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
     mailDetail.replaceChildren();
@@ -373,10 +465,10 @@ document.querySelector('#ask-form').addEventListener('submit', async (event) => 
   if (!question) return;
   button.disabled = true;
   response.hidden = false;
-  responseText.textContent = 'Checking bounded Gmail evidence…';
+  responseText.textContent = `Checking bounded ${providerLabel()} evidence…`;
   evidenceList.replaceChildren();
   try {
-    const result = await api('/ask', { method: 'POST', body: JSON.stringify({ question }) });
+    const result = await providerApi('/ask', { method: 'POST', body: JSON.stringify({ question }) });
     responseText.textContent = result.answer;
     (result.evidence || []).forEach((evidence, index) => evidenceList.append(renderEvidenceItem(evidence, index)));
   } catch (error) {
@@ -483,6 +575,8 @@ function renderAuditItem(item) {
 
 async function loadReplyActivity() {
   if (!sentHistoryList || !auditList) return;
+  for (const section of mailActivitySections) section.hidden = activeProvider !== 'gmail';
+  if (activeProvider !== 'gmail') return;
   try {
     const [history, audit] = await Promise.all([
       api('/reply/history?limit=10'),
@@ -561,16 +655,16 @@ async function loadImportant({ force = false } = {}) {
 
   importantLoadPromise = (async () => {
     importantEmpty.hidden = false;
-    importantEmpty.querySelector('h3').textContent = 'Checking Gmail…';
-    importantEmpty.querySelector('p').textContent = 'Scanning a bounded set of Gmail messages for review signals.';
+    importantEmpty.querySelector('h3').textContent = `Checking ${providerLabel()}…`;
+    importantEmpty.querySelector('p').textContent = `Scanning a bounded set of ${providerLabel()} messages for review signals.`;
     importantList.replaceChildren();
     try {
-      const result = await api('/important');
+      const result = await providerApi('/important');
       importantCount.textContent = String(result.items.length);
       importantEmpty.hidden = result.items.length > 0;
       if (result.items.length === 0) {
         importantEmpty.querySelector('h3').textContent = 'No important items found';
-        importantEmpty.querySelector('p').textContent = 'The bounded Gmail scan did not find review signals in the current result set.';
+        importantEmpty.querySelector('p').textContent = `The bounded ${providerLabel()} scan did not find review signals in the current result set.`;
       }
       for (const item of result.items) importantList.append(renderImportantItem(item));
       importantLoadedAt = Date.now();
@@ -613,14 +707,14 @@ function renderMailItem(item) {
 
 async function loadMail() {
   mailEmpty.hidden = false;
-  mailEmpty.querySelector('h3').textContent = 'Checking Gmail…';
+  mailEmpty.querySelector('h3').textContent = `Checking ${providerLabel()}…`;
   mailList.replaceChildren();
   try {
-    const result = await api('/mail');
+    const result = await providerApi('/mail');
     mailEmpty.hidden = result.items.length > 0;
     if (result.items.length === 0) {
       mailEmpty.querySelector('h3').textContent = 'No mail found';
-      mailEmpty.querySelector('p').textContent = 'No messages were returned by the bounded Gmail request.';
+      mailEmpty.querySelector('p').textContent = `No messages were returned by the bounded ${providerLabel()} request.`;
     }
     for (const item of result.items) mailList.append(renderMailItem(item));
   } catch (error) {

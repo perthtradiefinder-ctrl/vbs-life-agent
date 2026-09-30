@@ -99,13 +99,13 @@
               <p class="card-kicker">Account centre</p>
               <h2 id="mail-heading">Mail</h2>
             </div>
-            <span class="status-pill">Gmail pilot</span>
+            <span class="status-pill" id="mail-provider-pill">Gmail</span>
           </div>
           <div class="notice-card">
             <span class="notice-card__icon" aria-hidden="true">✓</span>
             <div>
-              <h3>Gmail is the active pilot provider</h3>
-              <p id="gmail-status-text">Checking the secure Gmail connection…</p>
+              <h3 id="active-provider-title">Gmail is the active mail provider</h3>
+              <p id="gmail-status-text">Checking connected mail providers…</p>
               <div class="provider-actions">
                 <button class="primary-button" id="gmail-connect" type="button" hidden>Connect Gmail</button>
                 <button class="secondary-button" id="gmail-disconnect" type="button" hidden>Disconnect Gmail</button>
@@ -113,8 +113,23 @@
             </div>
           </div>
           <div class="provider-list" aria-label="Provider availability">
-            <div class="provider-row"><span class="provider-logo provider-logo--google">G</span><div><strong>Gmail</strong><small>Current pilot provider</small></div><span class="availability availability--muted" id="gmail-status">Checking</span></div>
-            <div class="provider-row"><span class="provider-logo provider-logo--outlook">O</span><div><strong>Outlook / Microsoft 365</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
+            <div class="provider-row">
+              <span class="provider-logo provider-logo--google">G</span>
+              <div><strong>Gmail</strong><small>Read, intelligence and approved replies</small></div>
+              <div class="provider-row__actions">
+                <span class="availability availability--muted" id="gmail-status">Checking</span>
+                <button class="provider-use" id="gmail-use" type="button" hidden>Use Gmail</button>
+              </div>
+            </div>
+            <div class="provider-row">
+              <span class="provider-logo provider-logo--outlook">O</span>
+              <div><strong>Outlook / Microsoft 365</strong><small>Read-only pilot: Mail, Important, Ask, Explain</small></div>
+              <div class="provider-row__actions">
+                <span class="availability availability--muted" id="outlook-status">Checking</span>
+                <button class="provider-use" id="outlook-connect" type="button" hidden>Connect</button>
+                <button class="provider-use" id="outlook-use" type="button" hidden>Use Outlook</button>
+              </div>
+            </div>
             <div class="provider-row"><span class="provider-logo provider-logo--yahoo">Y!</span><div><strong>Yahoo</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
             <div class="provider-row"><span class="provider-logo provider-logo--generic">@</span><div><strong>Generic IMAP / SMTP</strong><small>Provider-neutral expansion path</small></div><span class="availability availability--muted">Deferred</span></div>
           </div>

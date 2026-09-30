@@ -9,7 +9,12 @@ const replies = [
   { data: { messages: [{ messageId: 'm1', threadId: 't1' }], nextPageToken: 'next' } },
   { data: { messageId: 'm1', threadId: 't1', messageTimestamp: '2026-09-29T13:45:28Z' } },
   { data: { id: 'draft-1', message: { id: 'draft-message-1', threadId: 't1' } } },
-  { data: { id: 'sent-message-1', threadId: 't1' } }
+  { data: { id: 'sent-message-1', threadId: 't1' } },
+  { redirect_url: 'https://app.composio.dev/link/outlook-test', connected_account_id: 'ca_outlook_test' },
+  { data: { id: 'outlook-user-1', displayName: 'Synthetic Outlook', mail: 'outlook@synthetic.test', userPrincipalName: 'outlook@synthetic.test' } },
+  { data: { value: [{ id: 'om1', subject: 'Synthetic Outlook', from: { emailAddress: { name: 'Sender', address: 'sender@synthetic.test' } }, receivedDateTime: '2026-10-01T00:00:00Z', isRead: false, conversationId: 'oc1' }], next_page_token: 'outlook-next' } },
+  { data: { id: 'om1', subject: 'Synthetic Outlook', from: { emailAddress: { name: 'Sender', address: 'sender@synthetic.test' } }, receivedDateTime: '2026-10-01T00:00:00Z', isRead: false, conversationId: 'oc1', body: { contentType: 'html', content: '<p>Synthetic Outlook body</p>' } } },
+  { data: { value: [{ id: 'inbox-folder', displayName: 'Inbox', unreadItemCount: 1, totalItemCount: 2, isHidden: false }] } }
 ];
 
 const fetchImpl = async (url, options = {}) => {
@@ -58,8 +63,34 @@ const sent = await client.sendGmailDraft({
 });
 assert.equal(sent.providerMessageId, 'sent-message-1');
 
+const outlookLink = await client.createOutlookLink({ sessionId: session.session_id });
+assert.match(outlookLink.redirect_url, /^https:\/\//);
+
+const outlookProfile = await client.executeOutlookProfile({ sessionId: session.session_id });
+assert.equal(outlookProfile.mail, 'outlook@synthetic.test');
+
+const outlookList = await client.listOutlookMessages({
+  sessionId: session.session_id,
+  top: 5,
+  search: 'invoice'
+});
+assert.equal(outlookList.value[0].id, 'om1');
+
+const outlookMessage = await client.fetchOutlookMessage({
+  sessionId: session.session_id,
+  messageId: 'om1',
+  includeBody: true
+});
+assert.equal(outlookMessage.id, 'om1');
+
+const outlookFolders = await client.listOutlookFolders({
+  sessionId: session.session_id,
+  top: 5
+});
+assert.equal(outlookFolders.value[0].displayName, 'Inbox');
+
 const createBody = JSON.parse(calls[0].options.body);
-assert.deepEqual(createBody.toolkits.enable, ['gmail']);
+assert.deepEqual(createBody.toolkits.enable, ['gmail', 'outlook']);
 assert.equal(Object.hasOwn(createBody.toolkits, 'enabled'), false);
 assert.deepEqual(createBody.tools.gmail.enable, [
   'GMAIL_GET_PROFILE',
@@ -69,6 +100,14 @@ assert.deepEqual(createBody.tools.gmail.enable, [
   'GMAIL_SEND_DRAFT'
 ]);
 assert.equal(Object.hasOwn(createBody.tools.gmail, 'enabled'), false);
+assert.deepEqual(createBody.tools.outlook.enable, [
+  'OUTLOOK_GET_PROFILE',
+  'OUTLOOK_LIST_MESSAGES',
+  'OUTLOOK_GET_MESSAGE',
+  'OUTLOOK_LIST_MAIL_FOLDERS'
+]);
+assert.equal(createBody.tools.outlook.enable.some((tool) => /SEND|UPDATE|DELETE|CREATE/i.test(tool)), false);
+assert.equal(Object.hasOwn(createBody.tools.outlook, 'enabled'), false);
 assert.equal(createBody.manage_connections.enable, true);
 assert.equal(Object.hasOwn(createBody.manage_connections, 'enabled'), false);
 assert.equal(createBody.workbench.enable_proxy_execution, false);
@@ -122,4 +161,4 @@ await assert.rejects(
   /bounded range/
 );
 
-console.log('Composio client contract passed: Gmail is restricted to bounded reads plus approved draft-create and draft-send tools.');
+console.log('Composio client contract passed: Gmail retains approved draft/send tools while Outlook is restricted to bounded read-only profile/list/get/folder tools.');
