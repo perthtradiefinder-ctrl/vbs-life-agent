@@ -446,14 +446,14 @@
         "Audit and history APIs remain session-gated, bounded and no-store",
         "The Mail UI provides Sent history and Audit trail with manual refresh"
       ],
-      "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending."
+      "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending. Live iPhone UAT on 2026-09-30 verified Sent history after a real approved Gmail reply: the UI displayed the authenticated approver owner_gmail_pilot, exact content hash, send timestamp, provider message ID, provider thread ID and approval ID. Audit-trail UI evidence is the only remaining UAT item before marking passes=true."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_04c_ready_for_production_uat",
-    "note": "COMPOSIO-04C implementation and CI are green. Audit/sent-history ledger starts at 04C deployment; live iPhone UAT remains."
+    "status": "composio_04c_sent_history_passed_audit_uat_pending",
+    "note": "COMPOSIO-04C Sent history passed live iPhone UAT. Audit trail display remains the final 04C verification."
   },
   "deferred_providers": [
     "outlook",
