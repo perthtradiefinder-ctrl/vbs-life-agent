@@ -42,7 +42,7 @@ const activityRefresh = document.querySelector('#activity-refresh');
 let deferredInstallPrompt = null;
 let gmailConnected = false;
 let outlookConnected = false;
-let activeProvider = localStorage.getItem('vbs-active-mail-provider') === 'outlook' ? 'outlook' : 'gmail';
+let activeProvider = 'gmail';
 let pilotConnected = false;
 let activeView = 'ask';
 let importantLoadPromise = null;
@@ -84,7 +84,6 @@ function activateProvider(provider) {
   if (provider === 'outlook' && !outlookConnected) return;
   if (provider === 'gmail' && !gmailConnected) return;
   activeProvider = provider;
-  localStorage.setItem('vbs-active-mail-provider', provider);
   importantLoadedAt = 0;
   importantLoadPromise = null;
   importantList.replaceChildren();
@@ -314,7 +313,6 @@ async function loadStatus() {
 
   if (activeProvider === 'outlook' && !outlookConnected && gmailConnected) activeProvider = 'gmail';
   if (activeProvider === 'gmail' && !gmailConnected && outlookConnected) activeProvider = 'outlook';
-  localStorage.setItem('vbs-active-mail-provider', activeProvider);
   updateProviderUI();
 
   if (!gmailConnected && oauthOutcome === 'failed') {
