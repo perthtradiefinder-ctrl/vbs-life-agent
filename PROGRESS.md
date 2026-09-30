@@ -10,7 +10,7 @@
 - No Gmail write was executed during 04A.
 - Follow-up quality fix filters unrelated payment-search evidence and prefers action/date/payment reasons over unread-only wording.
 
-**COMPOSIO-04B — IMPLEMENTATION COMPLETE; LIVE SEND UAT PENDING.**
+**COMPOSIO-04B — PASSED by live iPhone send UAT.**
 
 - A selected message can prepare a server-side reply draft without creating or modifying Gmail content.
 - Draft body can be edited before review.
@@ -20,7 +20,7 @@
 - Only after approval does the Gmail provider call Composio `GMAIL_CREATE_EMAIL_DRAFT` followed by `GMAIL_SEND_DRAFT`.
 - Successful send state is idempotent; ambiguous outcomes fail closed and are not auto-retried.
 - Reply workflow records persist in Netlify Blobs; approval signing material is derived server-side and never exposed to the browser.
-- Full CI is green; no live Gmail write was executed during implementation testing.
+- Full CI is green. Live iPhone UAT then completed the full draft → edit → review → explicit approval → send flow, and the recipient confirmed receipt.
 
 ## COMPOSIO-03 Netlify activation
 
@@ -75,7 +75,7 @@ Production activation still requires the existing Netlify server to receive its 
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current directed story: COMPOSIO-04B — Draft Reply / Human Review / Explicit Approval / Composio Send — implementation green; live iPhone send UAT pending
+- Current directed story: COMPOSIO-04B — Draft Reply / Human Review / Explicit Approval / Composio Send — PASSED in production
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending
