@@ -2,7 +2,7 @@
 
 ## COMPOSIO-04C audit trail and sent history
 
-Status: **IMPLEMENTATION/CI PASSED; production iPhone UAT pending.**
+Status: **PASSED in production by live iPhone UAT.**
 
 - Reply workflow transitions now write append-only sanitized audit events to the existing Netlify Blobs reply store.
 - Actor identity is injected from the authenticated Life Agent session and is never accepted from browser payloads.
@@ -13,6 +13,7 @@ Status: **IMPLEMENTATION/CI PASSED; production iPhone UAT pending.**
 - Mail now exposes Sent history and Audit trail panels with bounded read-only endpoints and manual refresh.
 - CI run `247` at `4655a66828c0826f71fff1dc5fbfcd08e34495aa` passed the full test suite.
 - The ledger is forward-only from COMPOSIO-04C deployment. The earlier COMPOSIO-04B live send is not backfilled because those audit fields did not exist at the time.
+- Final live UAT evidence: Sent history showed approver, content hash, provider message/thread IDs, approval ID and timestamp; Audit trail showed Reply prepared → Review requested → Approval granted → Send started → Send succeeded with the same approved content hash.
 
 ## COMPOSIO-04A / 04B Gmail intelligence and approved replies
 
@@ -89,7 +90,7 @@ Production activation still requires the existing Netlify server to receive its 
 - Portfolio state: Active Sprint
 - Current pilot: one Gmail account; mailbox API remains session-gated. COMPOSIO-02 now provides a CI-passed Composio-backed Gmail read/search path on a feature branch, while production Netlify activation still requires server-side Composio credentials/binding
 - Repository checkpoint: LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6` adds Connect/Disconnect Gmail, state and PKCE validation, sealed durable credentials, durable revocable sessions and owner-account matching while preserving the provider-neutral runtime
-- Current directed story: COMPOSIO-04C — Audit Trail + Sent History — implementation/CI passed; production iPhone UAT pending
+- Current directed story: COMPOSIO-04C — Audit Trail + Sent History — PASSED in production
 - Feature implementation: LA-01-01 through LA-05-02, including LA-03-02, plus LA-08-01 and LA-09-01 passed; LA-05-03 is current; LA-10-01 remains blocked behind it; LA-06-01 and LA-07-01 remain deferred
 - Deployment state: Netlify production deploy `6abbbf6f3c6271160943e2dc` is ready from LA-05-03 application commit `58545b74e766f328fd7b21459ee484def0753ba6`; one function was deployed and the deployment secret scan reported zero matches across 2,865 files
 - Production verification: LA-03-02 API containment PASSED. LA-05-03 OAuth start and sealed-credential migration are verified in production; exact callback acceptance, owner consent and authenticated Status/Mail/Important/Ask checks remain pending
