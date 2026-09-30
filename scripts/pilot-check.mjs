@@ -22,6 +22,10 @@ for (const marker of [
   'id="gmail-status"',
   'id="gmail-connect"',
   'id="gmail-disconnect"',
+  'id="outlook-status"',
+  'id="outlook-connect"',
+  'id="outlook-use"',
+  'id="mail-provider-pill"',
   'id="important-list"',
   'id="mail-list"',
   'data-quick-prompt="What needs my attention?"',
@@ -38,10 +42,10 @@ for (const marker of [
 for (const marker of [
   'indexedDB.open',
   "const API_BASE = '/api/pilot'",
-  "api('/ask'",
-  "api('/important'",
-  "api('/mail'",
-  "api('/explain?messageId='",
+  "providerApi('/ask'",
+  "providerApi('/important'",
+  "providerApi('/mail'",
+  "providerApi('/explain?messageId='",
   "api('/reply/prepare'",
   "api('/reply/edit'",
   "api('/reply/review'",
@@ -52,6 +56,9 @@ for (const marker of [
   "api('/reply/history?limit=10')",
   "api('/reply/audit?limit=25')",
   "window.location.assign(API_BASE + '/connect/start')",
+  "window.location.assign(API_BASE + '/outlook/connect/start')",
+  "activateProvider('outlook')",
+  "activateProvider('gmail')",
   "api('/connect/disconnect'",
   'SpeechRecognition',
   "navigator.serviceWorker.register('/service-worker.js')"
@@ -63,7 +70,7 @@ for (const forbidden of [/localStorage/i,/sessionStorage/i,/document\.cookie/i,/
   if (forbidden.test(client)) throw new Error(`Pilot client contains prohibited boundary: ${forbidden}`);
 }
 
-if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v8'")) throw new Error('Service worker cache version was not advanced');
+if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v9'")) throw new Error('Service worker cache version was not advanced');
 if (!worker.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache pilot API responses');
 if (manifest.display !== 'standalone') throw new Error('Manifest must use standalone display');
 if (!netlify.includes('publish = "dist"')) throw new Error('Netlify must publish only the built public directory');
