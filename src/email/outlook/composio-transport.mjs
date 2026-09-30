@@ -185,13 +185,23 @@ export class ComposioOutlookTransport {
       }
 
       if (path === '/messages' || continuation?.kind === 'messages') {
-        const top = bounded(query.$top ?? 10);
+        const conversationId = extractConversationId(query.$filter);
+        const requestedTop = Number(query.$top ?? 10);
+        let top;
+        if (conversationId) {
+          if (!Number.isSafeInteger(requestedTop) || requestedTop < 1) {
+            throw new EmailProviderError('invalid_request');
+          }
+          top = Math.min(requestedTop, MAX_OUTLOOK_PAGE);
+        } else {
+          top = bounded(requestedTop);
+        }
         const result = await this.#client.listOutlookMessages({
           sessionId,
           top,
           search: unquoteSearch(query.$search),
           pageToken: continuation?.pageToken,
-          conversationId: extractConversationId(query.$filter),
+          conversationId,
           folder: 'allfolders'
         });
         return {
