@@ -26,6 +26,11 @@ const importantCount = document.querySelector('#important-count');
 const mailList = document.querySelector('#mail-list');
 const mailEmpty = document.querySelector('#mail-empty');
 const mailDetail = document.querySelector('#mail-detail');
+const sentHistoryList = document.querySelector('#sent-history-list');
+const sentHistoryEmpty = document.querySelector('#sent-history-empty');
+const auditList = document.querySelector('#audit-list');
+const auditEmpty = document.querySelector('#audit-empty');
+const activityRefresh = document.querySelector('#activity-refresh');
 
 let deferredInstallPrompt = null;
 let pilotConnected = false;
@@ -49,7 +54,10 @@ function selectView(view) {
     else item.removeAttribute('aria-current');
   }
   if (activeView === 'important' && pilotConnected) loadImportant();
-  if (activeView === 'mail' && pilotConnected) loadMail();
+  if (activeView === 'mail' && pilotConnected) {
+    loadMail();
+    loadReplyActivity();
+  }
 }
 
 for (const item of navigation) item.addEventListener('click', () => selectView(item.dataset.view));
@@ -228,7 +236,10 @@ async function loadStatus() {
     gmailDisconnect.textContent = status.credentialMode === 'composio_session' ? 'Sign out' : 'Disconnect Gmail';
     if (pilotConnected) {
       if (activeView === 'important') loadImportant();
-      if (activeView === 'mail') loadMail();
+      if (activeView === 'mail') {
+        loadMail();
+        loadReplyActivity();
+      }
     }
   } catch (error) {
     pilotConnected = false;
@@ -381,6 +392,130 @@ evidenceList.addEventListener('click', async (event) => {
   selectView('mail');
   await showExplanation(button.dataset.messageId);
 });
+
+
+function formatAuditTime(value) {
+  if (!Number.isFinite(Number(value))) return '';
+  return new Date(Number(value)).toLocaleString('en-AU');
+}
+
+function compactHash(value) {
+  if (typeof value !== 'string' || value.length < 16) return value || '';
+  return value.slice(0, 12) + '…' + value.slice(-8);
+}
+
+function auditEventLabel(eventType) {
+  const labels = {
+    REPLY_PREPARED: 'Reply prepared',
+    REPLY_EDITED: 'Reply edited',
+    REVIEW_REQUESTED: 'Review requested',
+    APPROVAL_GRANTED: 'Approval granted',
+    APPROVAL_INVALIDATED: 'Approval invalidated',
+    APPROVAL_SUPERSEDED: 'Approval superseded',
+    APPROVAL_EXPIRED: 'Approval expired',
+    SEND_STARTED: 'Send started',
+    SEND_SUCCEEDED: 'Send succeeded',
+    SEND_FAILED: 'Send failed',
+    SEND_AMBIGUOUS: 'Send ambiguous'
+  };
+  return labels[eventType] || eventType || 'Reply event';
+}
+
+function appendActivityField(container, label, value) {
+  if (value === null || value === undefined || value === '') return;
+  const row = document.createElement('p');
+  row.className = 'activity-record__meta';
+  const strong = document.createElement('strong');
+  strong.textContent = label + ': ';
+  const codeLike = /hash|message id|thread id/i.test(label);
+  const detail = document.createElement(codeLike ? 'code' : 'span');
+  detail.textContent = value;
+  row.append(strong, detail);
+  container.append(row);
+}
+
+function renderSentHistoryItem(item) {
+  const card = document.createElement('article');
+  card.className = 'activity-record activity-record--sent';
+
+  const heading = document.createElement('div');
+  heading.className = 'activity-record__heading';
+  const title = document.createElement('strong');
+  title.textContent = 'Sent';
+  const date = document.createElement('span');
+  date.textContent = formatAuditTime(item.sentAt);
+  heading.append(title, date);
+
+  const body = document.createElement('div');
+  appendActivityField(body, 'Approved by', item.approvedBy || item.actorId);
+  appendActivityField(body, 'Content hash', item.contentHash);
+  appendActivityField(body, 'Message ID', item.providerMessageId);
+  appendActivityField(body, 'Thread ID', item.providerThreadId);
+  appendActivityField(body, 'Approval ID', item.approvalId);
+
+  card.append(heading, body);
+  return card;
+}
+
+function renderAuditItem(item) {
+  const card = document.createElement('article');
+  card.className = 'activity-record';
+
+  const heading = document.createElement('div');
+  heading.className = 'activity-record__heading';
+  const title = document.createElement('strong');
+  title.textContent = auditEventLabel(item.eventType);
+  const date = document.createElement('span');
+  date.textContent = formatAuditTime(item.occurredAt);
+  heading.append(title, date);
+
+  const body = document.createElement('div');
+  appendActivityField(body, 'Actor', item.actorId);
+  appendActivityField(body, 'State', item.state);
+  appendActivityField(body, 'Content hash', item.contentHash);
+  appendActivityField(body, 'Message ID', item.providerMessageId);
+  appendActivityField(body, 'Thread ID', item.providerThreadId);
+  appendActivityField(body, 'Error', item.errorCode);
+
+  card.append(heading, body);
+  return card;
+}
+
+async function loadReplyActivity() {
+  if (!sentHistoryList || !auditList) return;
+  try {
+    const [history, audit] = await Promise.all([
+      api('/reply/history?limit=10'),
+      api('/reply/audit?limit=25')
+    ]);
+
+    sentHistoryList.replaceChildren();
+    const sentItems = Array.isArray(history.items) ? history.items : [];
+    sentHistoryEmpty.hidden = sentItems.length > 0;
+    for (const item of sentItems) sentHistoryList.append(renderSentHistoryItem(item));
+
+    auditList.replaceChildren();
+    const auditItems = Array.isArray(audit.items) ? audit.items : [];
+    auditEmpty.hidden = auditItems.length > 0;
+    for (const item of auditItems) auditList.append(renderAuditItem(item));
+  } catch (error) {
+    sentHistoryEmpty.hidden = false;
+    sentHistoryEmpty.textContent = replyMessage(error.code);
+    auditEmpty.hidden = false;
+    auditEmpty.textContent = replyMessage(error.code);
+  }
+}
+
+if (activityRefresh) {
+  activityRefresh.addEventListener('click', async () => {
+    activityRefresh.disabled = true;
+    try {
+      await loadReplyActivity();
+    } finally {
+      activityRefresh.disabled = false;
+    }
+  });
+}
 
 function renderImportantItem(item) {
   const card = document.createElement('article');
@@ -616,6 +751,7 @@ mailDetail.addEventListener('click', async (event) => {
         state: result.approval.state
       };
       renderReplyDraft(sentDraft, result.approval);
+      await loadReplyActivity();
       return;
     }
   } catch (error) {

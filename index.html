@@ -125,6 +125,30 @@
             <p>Mailbox metadata is retrieved only through the secure server.</p>
           </div>
           <div class="mail-detail" id="mail-detail" hidden></div>
+
+          <section class="mail-activity" aria-labelledby="sent-history-heading">
+            <div class="section-heading">
+              <div>
+                <p class="card-kicker">Outbound record</p>
+                <h3 id="sent-history-heading">Sent history</h3>
+              </div>
+              <button class="secondary-button activity-refresh" id="activity-refresh" type="button">Refresh</button>
+            </div>
+            <div class="activity-list" id="sent-history-list"></div>
+            <p class="status-line" id="sent-history-empty">No approved replies have been sent yet.</p>
+          </section>
+
+          <section class="mail-activity" aria-labelledby="audit-heading">
+            <div class="section-heading">
+              <div>
+                <p class="card-kicker">Security record</p>
+                <h3 id="audit-heading">Audit trail</h3>
+              </div>
+            </div>
+            <p class="context-note">Audit records contain actor, state, timestamps, content hashes and provider IDs only. Reply text and authentication secrets are not exposed here.</p>
+            <div class="activity-list" id="audit-list"></div>
+            <p class="status-line" id="audit-empty">No reply workflow events yet.</p>
+          </section>
         </section>
 
         <section class="view" data-view-panel="reminders" aria-labelledby="reminders-heading" hidden>

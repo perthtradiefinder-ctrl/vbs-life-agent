@@ -241,13 +241,35 @@ export async function handlePilotRequest(request, {
       return json(await intelligence.explainMessage({ accountId, messageId }));
     }
 
+    if (route === 'reply/history' && request.method === 'GET') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const requested = url.searchParams.get('limit');
+      const limit = requested === null ? 20 : Number(requested);
+      return json({ items: await replyWorkflow.listSentHistory({ limit }) });
+    }
+
+    if (route === 'reply/audit' && request.method === 'GET') {
+      if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
+      const requested = url.searchParams.get('limit');
+      const limit = requested === null ? 50 : Number(requested);
+      const draftId = url.searchParams.get('draftId');
+      const approvalId = url.searchParams.get('approvalId');
+      return json({
+        items: await replyWorkflow.listAudit({
+          limit,
+          draftId: draftId || null,
+          approvalId: approvalId || null
+        })
+      });
+    }
+
     if (route === 'reply/prepare' && request.method === 'POST') {
       if (!replyWorkflow) return json({ error: 'reply_workflow_unavailable' }, 503);
       const raw = await request.text();
       if (raw.length > 2000) throw new EmailProviderError('invalid_request');
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
-      return json({ draft: await replyWorkflow.prepare({ messageId: body.messageId }) });
+      return json({ draft: await replyWorkflow.prepare({ messageId: body.messageId, actorId: session.userId }) });
     }
 
     if (route === 'reply/edit' && request.method === 'POST') {
@@ -256,7 +278,7 @@ export async function handlePilotRequest(request, {
       if (raw.length > 120000) throw new EmailProviderError('invalid_request');
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
-      return json({ draft: await replyWorkflow.edit({ draftId: body.draftId, body: body.body }) });
+      return json({ draft: await replyWorkflow.edit({ draftId: body.draftId, body: body.body, actorId: session.userId }) });
     }
 
     if (route === 'reply/review' && request.method === 'POST') {
@@ -265,7 +287,7 @@ export async function handlePilotRequest(request, {
       if (raw.length > 2000) throw new EmailProviderError('invalid_request');
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
-      return json(await replyWorkflow.requestReview({ draftId: body.draftId }));
+      return json(await replyWorkflow.requestReview({ draftId: body.draftId, actorId: session.userId }));
     }
 
     if (route === 'reply/approve' && request.method === 'POST') {
@@ -274,7 +296,7 @@ export async function handlePilotRequest(request, {
       if (raw.length > 3000) throw new EmailProviderError('invalid_request');
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
-      return json(await replyWorkflow.approve({ approvalId: body.approvalId, contentHash: body.contentHash }));
+      return json(await replyWorkflow.approve({ approvalId: body.approvalId, contentHash: body.contentHash, actorId: session.userId }));
     }
 
     if (route === 'reply/send' && request.method === 'POST') {
@@ -283,7 +305,7 @@ export async function handlePilotRequest(request, {
       if (raw.length > 2000) throw new EmailProviderError('invalid_request');
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
-      return json({ approval: await replyWorkflow.send({ approvalId: body.approvalId }) });
+      return json({ approval: await replyWorkflow.send({ approvalId: body.approvalId, actorId: session.userId }) });
     }
 
     return json({ error: 'not_found' }, 404);

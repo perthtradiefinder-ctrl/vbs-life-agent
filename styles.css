@@ -1042,3 +1042,74 @@ button:disabled {
 .reply-review__send {
   background: var(--purple);
 }
+
+
+/* COMPOSIO-04C sent history + audit trail */
+.mail-activity {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.mail-activity .section-heading {
+  margin-bottom: 12px;
+}
+
+.activity-refresh {
+  padding: 8px 12px;
+}
+
+.activity-list {
+  display: grid;
+  gap: 10px;
+}
+
+.activity-record {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.activity-record--sent {
+  border-color: rgba(76, 139, 109, 0.28);
+}
+
+.activity-record__heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.activity-record__heading strong {
+  color: var(--ink);
+}
+
+.activity-record__heading span {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.activity-record__meta {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.activity-record__meta strong {
+  color: var(--ink);
+}
+
+.activity-record__meta code {
+  color: var(--purple);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
