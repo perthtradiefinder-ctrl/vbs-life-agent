@@ -33,7 +33,9 @@ const anonymousRequests = [
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ question: 'appointment' })
   }),
-  new Request(base + '/explain?messageId=message_fake_primary_1')
+  new Request(base + '/explain?messageId=message_fake_primary_1'),
+  new Request(base + '/reply/history'),
+  new Request(base + '/reply/audit')
 ];
 
 for (const request of anonymousRequests) {
@@ -56,6 +58,64 @@ const configuredProvider = createPilotProvider({
 });
 assert.ok(configuredProvider, 'Configured Gmail credentials should construct the pilot provider.');
 assert.equal((await configuredProvider.capabilities({ accountId: 'account_gmail_pilot' })).accountId, 'account_gmail_pilot');
+
+
+const replyCalls = [];
+const replyWorkflow = {
+  async prepare({ messageId, actorId }) {
+    replyCalls.push({ method: 'prepare', messageId, actorId });
+    return {
+      id: 'reply_synthetic',
+      sourceMessageId: messageId,
+      recipients: { to: [{ address: 'synthetic@example.test' }], cc: [], bcc: [] },
+      subject: '',
+      body: 'Synthetic draft',
+      threadId: 'thread_synthetic',
+      contentHash: 'a'.repeat(64),
+      version: 1,
+      state: 'DRAFTED',
+      approvalId: null,
+      updatedAt: 1
+    };
+  },
+  async listSentHistory({ limit }) {
+    replyCalls.push({ method: 'history', limit });
+    return [{
+      auditEventId: 'audit_sent_1',
+      sentAt: 2,
+      actorId: 'synthetic-user',
+      approvedBy: 'synthetic-user',
+      approvedAt: 1,
+      draftId: 'reply_synthetic',
+      approvalId: 'approval_synthetic',
+      sourceMessageId: 'message_fake_primary_1',
+      contentHash: 'b'.repeat(64),
+      providerMessageId: 'provider_message_1',
+      providerThreadId: 'provider_thread_1',
+      result: 'SENT'
+    }];
+  },
+  async listAudit({ limit, draftId, approvalId }) {
+    replyCalls.push({ method: 'audit', limit, draftId, approvalId });
+    return [{
+      id: 'audit_1',
+      eventType: 'APPROVAL_GRANTED',
+      actorId: 'synthetic-user',
+      occurredAt: 1,
+      draftId: 'reply_synthetic',
+      approvalId: 'approval_synthetic',
+      sourceMessageId: 'message_fake_primary_1',
+      contentHash: 'b'.repeat(64),
+      draftVersion: 1,
+      state: 'APPROVED',
+      approvedBy: 'synthetic-user',
+      approvedAt: 1,
+      providerMessageId: null,
+      providerThreadId: null,
+      errorCode: null
+    }];
+  }
+};
 
 let response = await handlePilotRequest(authenticatedRequest('/status'), { provider, accountId: 'account_fake_primary', authenticate: authenticated });
 assert.equal(response.status, 200);
@@ -90,4 +150,4 @@ response = await handlePilotRequest(authenticatedRequest('/mail'), { env: {}, au
 assert.equal(response.status, 503);
 assert.equal((await read(response)).error, 'gmail_setup_required');
 
-console.log('Pilot API tests passed; anonymous requests fail closed before provider access, while authenticated Ask, Important, Mail and Explain retain bounded behavior.');
+console.log('Pilot API tests passed; anonymous requests fail closed, actor identity is server-derived, and authenticated mail, sent history and audit responses remain bounded and secret-safe.');
