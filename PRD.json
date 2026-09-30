@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -416,13 +416,44 @@
         "No browser-accessible Composio session or secret is exposed"
       ],
       "evidence": "Passed by live iPhone UAT on 2026-09-30. User selected the live Gmail message, generated a server-side reply draft, edited it, saved the edit, reviewed the exact draft, observed locked reviewed content, explicitly approved the exact content, used the separate Send approved reply action and final confirmation, and confirmed the email was both sent and received successfully. The production workflow used the Composio Gmail draft-create then draft-send path behind the exact-content approval boundary."
+    },
+    {
+      "id": "COMPOSIO-04C",
+      "section": "COMPOSIO",
+      "title": "Audit Trail and Sent History",
+      "passes": false,
+      "blocked": false,
+      "dependencies": [
+        "COMPOSIO-04B"
+      ],
+      "verification": [
+        "Full npm test suite",
+        "Reply workflow audit success path",
+        "Reply workflow ambiguous-send audit path",
+        "Reply workflow failed-send audit path",
+        "Authenticated /reply/history API",
+        "Authenticated /reply/audit API",
+        "iPhone Sent history and Audit trail UAT"
+      ],
+      "acceptance": [
+        "Every reply workflow transition records an append-only sanitized audit event",
+        "Actor identity comes from the authenticated Life Agent server session, not browser input",
+        "Approval audit records include the exact content hash and approval timestamp",
+        "Successful send records include provider message ID and provider thread ID",
+        "Failed and ambiguous sends are recorded explicitly and are never added to successful Sent history",
+        "Sent history contains successful approved sends only",
+        "Audit responses contain no reply body, recipient address, Composio session ID, OAuth token, API key, client secret, approval permit or idempotency key",
+        "Audit and history APIs remain session-gated, bounded and no-store",
+        "The Mail UI provides Sent history and Audit trail with manual refresh"
+      ],
+      "evidence": "Implementation complete on feature/composio-04c-audit-history. CI run 247 passed the full npm test suite at 4655a66828c0826f71fff1dc5fbfcd08e34495aa. Synthetic tests prove success, failed and ambiguous send audit events; server-derived actor attribution; exact content hashes; provider message/thread IDs; bounded sent history; and secret/body/recipient exclusion. Audit history begins from the COMPOSIO-04C production deployment onward; the earlier 04B live send is intentionally not fabricated or backfilled because actor/provider audit fields were not recorded at that time. Production iPhone UAT remains pending."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_04b_passed_live_send",
-    "note": "COMPOSIO-04B passed live iPhone UAT. Draft/edit/review/approve/send completed successfully and the recipient received the email."
+    "status": "composio_04c_ready_for_production_uat",
+    "note": "COMPOSIO-04C implementation and CI are green. Audit/sent-history ledger starts at 04C deployment; live iPhone UAT remains."
   },
   "deferred_providers": [
     "outlook",
