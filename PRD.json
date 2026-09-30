@@ -391,7 +391,7 @@
       "id": "COMPOSIO-04B",
       "section": "COMPOSIO",
       "title": "Draft Reply, Human Review, Explicit Approval and Composio Send",
-      "passes": false,
+      "passes": true,
       "blocked": false,
       "dependencies": [
         "COMPOSIO-04A"
@@ -415,14 +415,14 @@
         "A successful approval cannot send twice",
         "No browser-accessible Composio session or secret is exposed"
       ],
-      "evidence": "Implementation complete on feature/composio-04b-approved-reply. Synthetic CI proves prepare/edit/review/approve/send gating, exact-content hashes, edit invalidation, approval expiry model, success idempotency, ambiguous-send fail-closed behavior, and the Composio draft-create/draft-send provider boundary. Live Gmail write execution has deliberately not been performed by ChatGPT; final iPhone human approval/send UAT is still required."
+      "evidence": "Passed by live iPhone UAT on 2026-09-30. User selected the live Gmail message, generated a server-side reply draft, edited it, saved the edit, reviewed the exact draft, observed locked reviewed content, explicitly approved the exact content, used the separate Send approved reply action and final confirmation, and confirmed the email was both sent and received successfully. The production workflow used the Composio Gmail draft-create then draft-send path behind the exact-content approval boundary."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_04b_implementation_ready_for_live_uat",
-    "note": "COMPOSIO-04A passed live iPhone UAT. COMPOSIO-04B implementation is green in CI and ready for production iPhone prepare/edit/review/approve/send testing. No live Gmail write was executed during build verification."
+    "status": "composio_04b_passed_live_send",
+    "note": "COMPOSIO-04B passed live iPhone UAT. Draft/edit/review/approve/send completed successfully and the recipient received the email."
   },
   "deferred_providers": [
     "outlook",
