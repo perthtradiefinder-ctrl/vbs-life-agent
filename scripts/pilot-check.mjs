@@ -26,7 +26,11 @@ for (const marker of [
   'id="mail-list"',
   'data-quick-prompt="What needs my attention?"',
   'data-quick-prompt="Do I have any invoices due?"',
-  'data-quick-prompt="How much do I need to pay?"'
+  'data-quick-prompt="How much do I need to pay?"',
+  'id="sent-history-list"',
+  'id="audit-list"',
+  '>Sent history<',
+  '>Audit trail<'
 ]) {
   if (!html.includes(marker)) throw new Error(`Pilot UI marker missing: ${marker}`);
 }
@@ -47,8 +51,6 @@ for (const marker of [
   "'Approve exact draft'",
   "api('/reply/history?limit=10')",
   "api('/reply/audit?limit=25')",
-  "'Sent history'",
-  "'Audit trail'",
   "window.location.assign(API_BASE + '/connect/start')",
   "api('/connect/disconnect'",
   'SpeechRecognition',
