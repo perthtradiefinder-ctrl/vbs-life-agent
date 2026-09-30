@@ -35,7 +35,16 @@ const anonymousRequests = [
   }),
   new Request(base + '/explain?messageId=message_fake_primary_1'),
   new Request(base + '/reply/history'),
-  new Request(base + '/reply/audit')
+  new Request(base + '/reply/audit'),
+  new Request(base + '/outlook/status'),
+  new Request(base + '/outlook/mail'),
+  new Request(base + '/outlook/important'),
+  new Request(base + '/outlook/ask', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ question: 'appointment' })
+  }),
+  new Request(base + '/outlook/explain?messageId=message_fake_primary_1')
 ];
 
 for (const request of anonymousRequests) {
@@ -143,6 +152,67 @@ response = await handlePilotRequest(authenticatedRequest('/explain?messageId=mes
 assert.equal(response.status, 200);
 assert.equal((await read(response)).evidence.messageId, 'message_fake_primary_1');
 
+response = await handlePilotRequest(authenticatedRequest('/outlook/status'), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+const outlookStatusPayload = await read(response);
+assert.equal(outlookStatusPayload.provider, 'outlook');
+assert.equal(outlookStatusPayload.status, 'connected');
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/mail'), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+const outlookMail = await read(response);
+assert.equal(outlookMail.provider, 'outlook');
+assert.equal(outlookMail.items.length, 2);
+assert.equal(JSON.stringify(outlookMail).includes('Synthetic message body'), false);
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/important'), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+assert.ok(Array.isArray((await read(response)).items));
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/ask', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ question: 'appointment' })
+}), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+assert.equal((await read(response)).grounded, true);
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/explain?messageId=message_fake_primary_1'), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+assert.equal((await read(response)).evidence.messageId, 'message_fake_primary_1');
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/status'), {
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+assert.equal((await read(response)).status, 'setup_required');
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/mail'), {
+  authenticate: authenticated
+});
+assert.equal(response.status, 503);
+assert.equal((await read(response)).error, 'outlook_setup_required');
+
 response = await handlePilotRequest(authenticatedRequest('/status'), { env: {}, authenticate: authenticated });
 assert.equal((await read(response)).status, 'setup_required');
 
@@ -150,4 +220,4 @@ response = await handlePilotRequest(authenticatedRequest('/mail'), { env: {}, au
 assert.equal(response.status, 503);
 assert.equal((await read(response)).error, 'gmail_setup_required');
 
-console.log('Pilot API tests passed; anonymous requests fail closed, actor identity is server-derived, and authenticated mail, sent history and audit responses remain bounded and secret-safe.');
+console.log('Pilot API tests passed; Gmail and Outlook routes fail closed anonymously, Outlook read/intelligence routes stay provider-neutral, and reply audit/history remain session-gated.');
