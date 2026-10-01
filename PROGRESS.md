@@ -15,6 +15,11 @@ Status: **IMPLEMENTATION + LIVE READ-ONLY TOOL PROOF PASSED; production iPhone U
 - Live read-only Composio proof passed: Microsoft profile retrieved; Inbox confirmed empty; folder counts confirmed Sent Items contains 1 message; that Sent Items message was retrieved via bounded metadata and selected full-message read.
 - CI run `274` at `b376d19a081c5bf034cb23f3df9b3b548bc4ad2f` passed `npm test`.
 - The private Composio Outlook connection used for tool proof is separate from the Life Agent production Platform connection. Production UAT requires one Outlook authorization from the deployed Life Agent.
+- Production iPhone UAT confirmed Outlook Connected and real Outlook Mail listing. Explain initially failed because long Microsoft message IDs were hashed into internal IDs whose reverse mapping lived only in the in-memory provider instance. Netlify creates a fresh provider instance for the later Explain request, so that mapping was lost.
+- Fix: Outlook Mail / Important / Ask now carry the original opaque Microsoft provider message ID only as the Explain locator. The normal bounded internal ID contract remains unchanged. Provider IDs are not credentials and are not persisted in browser storage.
+- Live read-only trace confirmed `OUTLOOK_GET_MESSAGE` succeeds with the original Microsoft ID; CI run `287` at `0eee33daed13f9f51d0c19b227a35875d9e41ae4` passed the serverless regression and full suite.
+- PWA cache advanced to `v10`. Production iPhone retest of Explain → Important → Ask remains.
+
 
 ## COMPOSIO-04C audit trail and sent history
 
