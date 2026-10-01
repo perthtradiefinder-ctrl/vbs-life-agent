@@ -39,7 +39,7 @@ When Outlook, Yahoo or generic IMAP/SMTP is activated later:
 ## COMPOSIO-05B Outlook approved reply contract
 
 - Exact discovered write schemas are recorded in `docs/outlook-write-schemas.json`; only create-draft-reply, update-new-draft and send-draft are allowlisted.
-- `npm run reply:test` retains Gmail tests and executes synthetic Outlook approved-send, exact readback/account binding, concurrent duplicates, expiry and ambiguous-failure cases.
+- `npm run reply:test` retains Gmail tests and executes synthetic Outlook approved-send, exact plaintext readback/account binding, Platform/legacy execute envelopes, concurrent duplicates, expiry, ambiguous-failure/state-specific repeat errors and actual browser Send-handler no-retry cases. The fixed session proxy read must remain GET-only, bounded to the new draft and inaccessible as a generic browser/model route.
 - `npm test` and `npm run site:build` must pass, including the existing stateless Outlook Explain regression.
 - Local and CI results do not satisfy the production iPhone gate. Controlled iPhone draft/edit/review/approval/separate send, receipt/threading, sanitized bounded Sent history/Audit trail and Gmail switch-back must pass before `COMPOSIO-05B.passes=true`.
 - The exact human UAT checklist and accepted-submission-versus-receipt distinction are in `docs/COMPOSIO_05B_OUTLOOK_REPLIES.md`.

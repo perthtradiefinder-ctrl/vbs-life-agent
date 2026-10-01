@@ -170,8 +170,9 @@ function replyMessage(code) {
   if (code === 'content_changed') return 'The reply changed after review. Save it and approve the new exact content.';
   if (code === 'approval_expired') return 'This approval expired. Review and approve the reply again.';
   if (code === 'explicit_approval_required') return 'Explicit approval is required before sending.';
-  if (code === 'send_ambiguous_reconciliation_required') return 'Send result is uncertain. Life Agent will not retry automatically.';
-  if (code === 'send_failed_new_approval_required') return 'The send failed. Create a new approval before trying again.';
+  if (code === 'send_ambiguous_reconciliation_required') return 'Send result is uncertain. Sending is blocked. Check Sent Items and Drafts before preparing another reply.';
+  if (code === 'send_in_progress_reconciliation_required') return 'This send is already in progress. Sending is blocked; check Sent history and Audit trail.';
+  if (code === 'send_failed_new_approval_required') return 'The send failed and this draft is blocked. Check the mailbox and Audit trail before preparing another reply.';
   if (code === 'reply_workflow_unavailable') return 'Reply workflow is unavailable on the secure server.';
   return connectionMessage(code);
 }
@@ -288,7 +289,10 @@ async function prepareReply(messageId, provider = activeProvider) {
     method: 'POST',
     body: JSON.stringify({ messageId })
   });
-  if (provider === activeProvider) renderReplyDraft(result.draft);
+  if (provider === activeProvider) {
+    renderReplyDraft(result.draft);
+    await loadReplyActivity();
+  }
 }
 
 async function loadStatus() {
@@ -601,14 +605,17 @@ async function loadReplyActivity() {
     if (provider !== activeProvider) return;
     sentHistoryList.replaceChildren();
     const sentItems = Array.isArray(history.items) ? history.items : [];
+    sentHistoryEmpty.textContent = 'No approved replies have been sent yet.';
     sentHistoryEmpty.hidden = sentItems.length > 0;
     for (const item of sentItems) sentHistoryList.append(renderSentHistoryItem(item));
 
     auditList.replaceChildren();
     const auditItems = Array.isArray(audit.items) ? audit.items : [];
+    auditEmpty.textContent = 'No reply workflow events yet.';
     auditEmpty.hidden = auditItems.length > 0;
     for (const item of auditItems) auditList.append(renderAuditItem(item));
   } catch (error) {
+    if (provider !== activeProvider) return;
     sentHistoryEmpty.hidden = false;
     sentHistoryEmpty.textContent = replyMessage(error.code);
     auditEmpty.hidden = false;
@@ -777,6 +784,7 @@ mailDetail.addEventListener('click', async (event) => {
   const textarea = card?.querySelector('.reply-review__body');
   const status = card?.querySelector('.reply-review__status');
   if (!card || !textarea || !status) return;
+  if (card.dataset.sendBlocked === 'true') return;
 
   if (action.dataset.replyAction === 'enable-edit') {
     textarea.disabled = false;
@@ -809,6 +817,7 @@ mailDetail.addEventListener('click', async (event) => {
         body: JSON.stringify({ draftId: card.dataset.draftId, body: textarea.value })
       });
       renderReplyDraft(result.draft);
+      await loadReplyActivity();
       return;
     }
 
@@ -828,6 +837,7 @@ mailDetail.addEventListener('click', async (event) => {
         body: JSON.stringify({ draftId })
       });
       renderReplyDraft(result.draft, result.approval);
+      await loadReplyActivity();
       return;
     }
 
@@ -840,12 +850,17 @@ mailDetail.addEventListener('click', async (event) => {
         })
       });
       renderReplyDraft(result.draft, result.approval);
+      await loadReplyActivity();
       return;
     }
 
     if (action.dataset.replyAction === 'send') {
       const confirmed = window.confirm('Send this exact approved reply now? This action is immediate.');
       if (!confirmed) return;
+      card.dataset.sendBlocked = 'true';
+      for (const button of card.querySelectorAll('[data-reply-action]')) button.disabled = true;
+      textarea.disabled = true;
+      status.textContent = 'Sending the approved reply. Do not retry while the result is pending.';
       const result = await replyApi('/reply/send', {
         method: 'POST',
         body: JSON.stringify({ approvalId: card.dataset.approvalId })
@@ -871,9 +886,17 @@ mailDetail.addEventListener('click', async (event) => {
       return;
     }
   } catch (error) {
-    status.textContent = replyMessage(error.code);
+    if (card.dataset.sendBlocked === 'true') {
+      card.querySelector('.reply-review__actions')?.replaceChildren();
+      status.textContent = ['send_ambiguous_reconciliation_required', 'send_in_progress_reconciliation_required', 'send_failed_new_approval_required'].includes(error.code)
+        ? replyMessage(error.code)
+        : ['approval_expired', 'content_changed', 'explicit_approval_required'].includes(error.code)
+          ? 'This approval cannot send. Sending is blocked; prepare a new draft for exact review and approval.'
+        : 'Send result could not be confirmed. Sending is blocked. Check Sent Items, Drafts and Audit trail before preparing another reply.';
+      await loadReplyActivity();
+    } else status.textContent = replyMessage(error.code);
   } finally {
-    action.disabled = false;
+    action.disabled = card.dataset.sendBlocked === 'true';
   }
 });
 

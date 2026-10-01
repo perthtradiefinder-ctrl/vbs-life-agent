@@ -164,7 +164,7 @@ export class ComposioOutlookTransport {
       const messageId = created.id;
       assertApproval();
       await this.#client.updateOutlookReplyDraft({ sessionId, messageId, content });
-      const actual = await this.#client.fetchOutlookMessage({ sessionId, messageId, includeBody: true });
+      const actual = await this.#client.fetchOutlookReplyDraft({ sessionId, messageId });
       const people = (items) => (Array.isArray(items) ? items : []).map((item) => ({ name: item.emailAddress?.name || '', address: item.emailAddress?.address || '' }));
       const actualRecipients = { to: people(actual?.toRecipients), cc: people(actual?.ccRecipients), bcc: people(actual?.bccRecipients) };
       if (actual?.id !== messageId || actual.isDraft !== true || actual.conversationId !== providerThreadId

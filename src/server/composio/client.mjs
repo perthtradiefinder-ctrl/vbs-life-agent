@@ -99,11 +99,13 @@ export function createComposioClient({
       }
     );
     const wrappers = [payload, payload?.data, payload?.data?.data, payload?.response, payload?.response?.data, payload?.data?.response, payload?.data?.response?.data, payload?.results?.[0]?.response, payload?.data?.results?.[0]?.response];
-    if (wrappers.some((value) => value?.successful === false || value?.successfull === false)) {
+    if (wrappers.some((value) => value?.successful === false || value?.successfull === false
+      || (value?.error !== undefined && value.error !== null && value.error !== ''))) {
       throw new ComposioGatewayError('Composio tool execution failed', { status: 502, code: 'tool_execution_failed' });
     }
     if (['OUTLOOK_CREATE_DRAFT_REPLY', 'OUTLOOK_UPDATE_EMAIL', 'OUTLOOK_SEND_DRAFT'].includes(toolSlug)
-      && !wrappers.some((value) => (value?.successful === true || value?.successfull === true) && value.data && typeof value.data === 'object')) {
+      && !wrappers.some((value) => (value?.successful === true || value?.successfull === true || value?.error === null)
+        && value.data && typeof value.data === 'object' && !Array.isArray(value.data))) {
       throw new ComposioGatewayError('Outlook write success was not confirmed', { status: 502, code: 'write_result_unconfirmed' });
     }
     // Successful tool responses can contain a second data envelope.
@@ -319,6 +321,30 @@ export function createComposioClient({
 
     async createOutlookReplyDraft({ sessionId, messageId } = {}) {
       return executeTool({ sessionId, toolSlug: 'OUTLOOK_CREATE_DRAFT_REPLY', arguments: { user_id: 'me', message_id: requireValue(messageId, 'OUTLOOK_MESSAGE_ID') } });
+    },
+
+    // Fixed, read-only request for exact approval readback. No caller-selected URL,
+    // method, fields or headers and no browser/model route to a generic proxy.
+    async fetchOutlookReplyDraft({ sessionId, messageId } = {}) {
+      const id = requireValue(messageId, 'OUTLOOK_DRAFT_ID');
+      if (id.length > 240) throw new ComposioGatewayError('Invalid Outlook draft ID', { status: 400, code: 'invalid_draft_id' });
+      const result = await request(`/api/v3.1/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/proxy_execute`, {
+        method: 'POST',
+        body: {
+          toolkit_slug: 'outlook',
+          endpoint: `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}`,
+          method: 'GET',
+          parameters: [
+            { in: 'header', name: 'Prefer', value: 'outlook.body-content-type="text"' },
+            { in: 'query', name: '$select', value: 'id,isDraft,conversationId,subject,body,toRecipients,ccRecipients,bccRecipients,hasAttachments' }
+          ]
+        }
+      });
+      if (result?.status !== 200 || (result.error !== undefined && result.error !== null)
+        || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
+        throw new ComposioGatewayError('Outlook draft readback unavailable', { status: 502, code: 'draft_readback_unconfirmed' });
+      }
+      return result.data;
     },
 
     async updateOutlookReplyDraft({ sessionId, messageId, content } = {}) {

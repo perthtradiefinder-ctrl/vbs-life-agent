@@ -1,6 +1,6 @@
 # COMPOSIO-05B — Outlook approved replies
 
-Status: implemented and synthetically verified; production iPhone UAT remains required. `passes=false` until that evidence exists.
+Status: failed production iPhone send UAT; repairs synthetically verified; controlled post-fix production iPhone UAT remains required. `passes=false` until that evidence exists.
 
 ## Discovered write contract
 
@@ -24,9 +24,9 @@ Review binds provider, internal account, Microsoft profile ID and account label,
 
 The production store atomically claims a draft's send key with Netlify Blobs `onlyIfNew` before issuing a write permit. The claim is retained, including after uncertain failures. Edits invalidate approval, approval expires, permits are single-use, duplicate requests do not resend, and an ambiguous draft cannot be edited or reviewed to trigger a blind retry. Failed sends require reconciliation; a claimed draft is never automatically reused.
 
-The adapter checks the current Microsoft profile against the approved account, checks the original source thread, and checks permit expiry again before each write. It verifies the created resource is a new draft in that conversation; only that new resource can be updated. It then reads the draft back and checks its ID, draft state, conversation, subject, plaintext body, all recipients and absence of attachments before Send. A mismatch stops the send. No automatic retries or automatic cleanup/delete occur; an incomplete mailbox draft can remain for owner reconciliation after a failure.
+The adapter checks the current Microsoft profile against the approved account, checks the original source thread, and checks permit expiry again before each write. It verifies the created resource is a new draft in that conversation; only that new resource can be updated. It then reads the draft back through a fixed server-only session proxy GET to `https://graph.microsoft.com/v1.0/me/messages/{encoded-new-draft-id}`, with the `Prefer: outlook.body-content-type="text"` header and only id/isDraft/conversationId/subject/body/recipient/hasAttachments fields. GET_MESSAGE has no discovered format/header argument; Graph defaults to HTML. No general proxy route is exposed to the browser or model, caller-supplied methods/URLs/headers are ignored, and no proxy write is possible through this method. This bounded read checks its ID, draft state, conversation, subject, plaintext body, all recipients and absence of attachments before Send. A mismatch stops the send. No automatic retries or automatic cleanup/delete occur; an incomplete mailbox draft can remain for owner reconciliation after a failure.
 
-Graph accepts SEND_DRAFT with an empty successful data object. Success requires an affirmative successful wrapper; malformed/failed results are treated as uncertain. The resulting draft submission reference is recorded as `submissionId`, with null final provider message/thread IDs. It is not claimed as a delivery receipt or final Sent Items ID. The UI and bounded history say submitted to Outlook. Receipt and threading must be confirmed in production UAT.
+Graph accepts SEND_DRAFT with an empty successful data object. The Platform session execute contract returns `{data,error,log_id}`; explicit `error:null` with an object data payload confirms success without a hosted-tool `successful` flag. Legacy affirmative success envelopes remain supported. Any explicit error/false flag, missing data or malformed response blocks confirmation and is treated conservatively as uncertain. The resulting draft submission reference is recorded as `submissionId`, with null final provider message/thread IDs. It is not claimed as a delivery receipt or final Sent Items ID. The UI and bounded history say submitted to Outlook. Receipt and threading must be confirmed in production UAT.
 
 Gmail keeps its existing routes/store/adapter. Outlook uses the same handlers/workflow with a separate account store in the existing Netlify site. Browser actions capture their provider; old async responses cannot render a reply card for another active provider. API responses remain session-gated and uncached, and API responses are never stored by the service worker.
 
@@ -36,13 +36,28 @@ Gmail keeps its existing routes/store/adapter. Outlook uses the same handlers/wo
 
 `npm test` also retains the stateless long-ID Explain regression, Outlook connection/read tests, Gmail provider/connection tests, grounding, security, secret scanning and PWA contracts. `npm run site:build` verifies public asset packaging. All test messages and account identities are synthetic.
 
-## Required production iPhone UAT
+## Failed production iPhone evidence and repair
 
-1. Open the existing production Life Agent on iPhone and refresh to the v11 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
+On 2026-10-01 the owner supplied readable production iPhone screenshots. IMG_3307–IMG_3311 showed Outlook draft/review/approval/separate Send followed by an approval-required message. IMG_3321–IMG_3325 showed another Outlook draft/review/approval/confirmation and an AMBIGUOUS audit event, category `unavailable`. No successful Outlook history or delivery receipt is demonstrated. IMG_3312–IMG_3318 show Gmail switching and successful send/history on the pre-fix release. These observations are screenshot evidence, not agent-operated iPhone tests. No screenshot or real mailbox contents are committed.
+
+The Platform execute-response regression failed against the deployed source before repair; earlier tests used hosted success envelopes. This mismatch is consistent with the observed ambiguity, but production provider/runtime logs were not inspected to prove the precise failing step. The repair uses the documented Platform envelope and exact plaintext readback, retains fail-closed checks and the durable send claim, and returns state-specific errors on repeated AMBIGUOUS/SENDING/SEND_FAILED requests. The browser locks Send/Edit as soon as a confirmed Send starts, removes those controls after failures, treats timeouts as uncertain and refreshes sanitized history/audit. A successful activity load resets stale connection/error text. The shell cache advances to v12.
+
+Primary contracts inspected before the repair:
+
+- [Composio session execute response](https://docs.composio.dev/reference/api-reference/tool-router/postToolRouterSessionBySessionIdExecute)
+- [Composio session SDK: error is null on success; proxy header parameter shape](https://github.com/ComposioHQ/composio/blob/next/ts/docs/api/tool-router.md)
+- [Composio session proxy request and response](https://docs.composio.dev/reference/api-reference/tool-router/postToolRouterSessionBySessionIdProxyExecute)
+- [Microsoft Graph Get message: default HTML and explicit text preference](https://learn.microsoft.com/en-us/graph/api/message-get?view=graph-rest-1.0)
+
+The browser handler regression executes the actual Send handler with synthetic DOM/API surfaces: cancel sends nothing; pending sends block editing; ambiguity, timeout, authentication and failed outcomes remove retry controls; history/audit refresh; repeated interactions never send again; successful rendering remains. Synthetic adapter tests cover Platform and legacy envelopes, explicit errors, malformed responses, HTML rejection and bounded readback targeting. All data in automated tests is synthetic.
+
+## Required post-fix production iPhone UAT
+
+1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v12 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
 2. Explain that message, then Draft reply. Confirm the displayed Outlook account, recipient and subject. Edit the body and save. Confirm draft preparation has not created/sent a mailbox message.
 3. Review exact draft, then Approve exact draft. Confirm approval alone does not send. Edit again and verify the old approval cannot send; review and approve the new exact body.
 4. Choose the separate Send approved reply action and confirm the exact controlled message. Confirm one received reply with the approved recipient, subject and body in the correct conversation; check Outlook Sent Items. Do not retry if an ambiguous outcome occurs.
 5. Check Life Agent Sent history and Audit trail: submission ID, approver, hash and timestamps; no body, recipient address, credential, token or Composio session. A repeated Send action must not create another message.
 6. Switch back to Gmail and verify Mail/Explain and the existing draft/review flow still work. No new Gmail send is needed unless the owner deliberately approves a controlled message.
 
-Record owner-attested iPhone results distinctly from browser, CI or local evidence. The authenticated production reply flow has not been observed by the agent; no production Outlook message was sent during implementation. No later story is started while this gate remains open.
+Record owner-attested iPhone results distinctly from browser, CI or local evidence. The owner screenshots prove the pre-fix production reply flow reached ambiguous outcomes. No successful production Outlook send or receipt is claimed, and the agent executed no live Outlook write during implementation or repair. No later story is started while this gate remains open.

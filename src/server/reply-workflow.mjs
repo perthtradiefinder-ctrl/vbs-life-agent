@@ -387,6 +387,9 @@ export class PilotReplyWorkflow {
     const approval = await this.#loadApproval(approvalId, actor);
     if (approval.state === 'SENT') return publicApproval(approval);
     if (approval.state === 'EXPIRED') throw new ApprovalError('approval_expired');
+    if (approval.state === 'AMBIGUOUS') throw new ApprovalError('send_ambiguous_reconciliation_required');
+    if (approval.state === 'SENDING') throw new ApprovalError('send_in_progress_reconciliation_required');
+    if (approval.state === 'SEND_FAILED') throw new ApprovalError('send_failed_new_approval_required');
     if (approval.state !== 'APPROVED') throw new ApprovalError('explicit_approval_required');
 
     const draft = await this.#loadDraft(approval.draftId);

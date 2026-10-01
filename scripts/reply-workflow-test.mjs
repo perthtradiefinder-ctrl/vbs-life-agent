@@ -231,7 +231,7 @@ assert.equal(ambiguousEvent.errorCode, 'timeout');
 assert.equal((await ambiguous.workflow.listSentHistory({ limit: 20 })).length, 0);
 await expectApprovalError(
   () => ambiguous.workflow.send({ approvalId: ambiguous.approved.approval.id, actorId: ACTOR }),
-  'explicit_approval_required'
+  'send_ambiguous_reconciliation_required'
 );
 assert.equal(ambiguous.provider.sendCalls, 1, 'Ambiguous sends must never be automatically replayed.');
 

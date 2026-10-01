@@ -56,12 +56,22 @@ function harness(behavior = 'success') {
     body: { contentType: 'Text', content: 'Synthetic request: please review this.' }
   };
   const client = createComposioClient({ apiKey: 'synthetic-test-key', fetchImpl: async (_url, options) => {
-    const { tool_slug: slug, arguments: args } = JSON.parse(options.body);
+    const request = JSON.parse(options.body);
+    const proxy = _url.endsWith('/proxy_execute');
+    const slug = proxy ? 'OUTLOOK_REPLY_DRAFT_READBACK' : request.tool_slug;
+    const args = proxy ? { message_id: 'synthetic-reply-draft' } : request.arguments;
+    if (proxy) assert.deepEqual(request, {
+      toolkit_slug: 'outlook', endpoint: 'https://graph.microsoft.com/v1.0/me/messages/synthetic-reply-draft', method: 'GET',
+      parameters: [
+        { in: 'header', name: 'Prefer', value: 'outlook.body-content-type="text"' },
+        { in: 'query', name: '$select', value: 'id,isDraft,conversationId,subject,body,toRecipients,ccRecipients,bccRecipients,hasAttachments' }
+      ]
+    });
     calls.push({ slug, args });
     if (contracts[slug]) validate(contracts[slug].input_schema, args);
     let data;
     if (slug === 'OUTLOOK_GET_PROFILE') data = { id: changedAccount ? 'other-account' : 'synthetic-account', mail: 'owner@synthetic.test' };
-    else if (slug === 'OUTLOOK_GET_MESSAGE') {
+    else if (slug === 'OUTLOOK_GET_MESSAGE' || proxy) {
       data = args.message_id === SOURCE ? source : draft;
       if (args.message_id !== SOURCE && behavior.startsWith('tamper-')) {
         data = structuredClone(data);
@@ -72,11 +82,15 @@ function harness(behavior = 'success') {
         if (behavior === 'tamper-thread') data.conversationId = 'other-conversation';
         if (behavior === 'tamper-attachment') data.hasAttachments = true;
         if (behavior === 'tamper-draft') data.isDraft = false;
+        if (behavior === 'tamper-format') data.body.contentType = 'HTML';
       }
+      if (args.message_id !== SOURCE && !proxy) data = { ...data, body: { contentType: 'HTML', content: '<p>Graph defaults to HTML</p>' } };
     } else if (slug === 'OUTLOOK_CREATE_DRAFT_REPLY') {
       assert.deepEqual(args, { user_id: 'me', message_id: SOURCE });
       draft = { ...structuredClone(source), id: 'synthetic-reply-draft', isDraft: true };
       data = draft;
+      if (behavior === 'create-error') return new Response(JSON.stringify({ data, error: 'Synthetic failure', log_id: 'synthetic-log' }));
+      if (behavior === 'create-unconfirmed') return new Response(JSON.stringify({ data }));
     } else if (slug === 'OUTLOOK_UPDATE_EMAIL') {
       assert.equal(args.message_id, 'synthetic-reply-draft');
       assert.deepEqual(Object.keys(args).sort(), ['user_id', 'message_id', 'subject', 'body', 'to_recipients', 'cc_recipients', 'bcc_recipients'].sort());
@@ -90,9 +104,14 @@ function harness(behavior = 'success') {
       if (behavior === 'ambiguous') throw new Error('Synthetic timeout; do not retry');
       if (behavior === 'tool-failure') return new Response(JSON.stringify({ successful: false, error: 'Synthetic provider failure' }));
       if (behavior === 'malformed-success') return new Response('{}');
+      if (behavior === 'platform-error') return new Response(JSON.stringify({ data: {}, error: 'Synthetic failure', log_id: 'synthetic-log' }));
+      if (behavior === 'contradictory-success') return new Response(JSON.stringify({ data: {}, successful: true, error: 'Synthetic failure' }));
+      if (behavior === 'missing-data') return new Response(JSON.stringify({ error: null, log_id: 'synthetic-log' }));
+      if (behavior === 'array-data') return new Response(JSON.stringify({ data: [], error: null, log_id: 'synthetic-log' }));
       data = {};
     } else throw new Error(`Unexpected tool ${slug}`);
-    return new Response(JSON.stringify(behavior === 'nested-success' ? { data: { data, successfull: true }, successful: true } : { data, successful: true }));
+    if (proxy) return new Response(JSON.stringify({ data, status: behavior === 'readback-unavailable' ? 500 : 200, headers: {} }));
+    return new Response(JSON.stringify(behavior === 'nested-success' ? { data: { data, successfull: true }, successful: true } : behavior === 'legacy-success' ? { data, successful: true } : { data, error: null, log_id: 'synthetic-log' }));
   } });
   function workflow() {
     // Recreate both authority and provider as Netlify does on separate requests.
@@ -131,6 +150,9 @@ assert.equal(good.calls.filter((c) => c.slug === 'OUTLOOK_SEND_DRAFT').length, 1
 const nested = harness('nested-success');
 const nestedApproved = await approved(nested);
 assert.equal((await nested.workflow().workflow.send({ approvalId: nestedApproved.approval.id, actorId: ACTOR })).state, 'SENT');
+const legacy = harness('legacy-success');
+const legacyApproved = await approved(legacy);
+assert.equal((await legacy.workflow().workflow.send({ approvalId: legacyApproved.approval.id, actorId: ACTOR })).state, 'SENT');
 const history = await good.workflow().workflow.listSentHistory({ limit: 1 });
 const audit = await good.workflow().workflow.listAudit({ limit: 20 });
 assert.equal(history.length, 1);
@@ -139,23 +161,44 @@ assert.ok(audit.some((e) => e.eventType === 'SEND_SUCCEEDED' && e.contentHash ==
 const sanitized = JSON.stringify({ history, audit });
 for (const forbidden of ['Exact synthetic', 'sender@synthetic.test', 'owner@synthetic.test', 'synthetic-session', 'synthetic-test-key', 'signature', 'idempotencyKey']) assert.equal(sanitized.includes(forbidden), false);
 
-for (const behavior of ['tamper-body', 'tamper-subject', 'tamper-recipient', 'tamper-cc', 'tamper-thread', 'tamper-attachment', 'tamper-draft', 'expire-during-write']) {
+for (const behavior of ['tamper-body', 'tamper-subject', 'tamper-recipient', 'tamper-cc', 'tamper-thread', 'tamper-attachment', 'tamper-draft', 'tamper-format', 'expire-during-write', 'readback-unavailable', 'create-error', 'create-unconfirmed']) {
   const h = harness(behavior);
   const { approval: a } = await approved(h);
   await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }));
   assert.equal(h.calls.some((call) => call.slug === 'OUTLOOK_SEND_DRAFT'), false, `${behavior} must block send`);
+  const writeCount = h.calls.filter((call) => WRITE_TOOLS.includes(call.slug)).length;
+  await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }), (e) => ['send_failed_new_approval_required', 'send_ambiguous_reconciliation_required'].includes(e.code));
+  assert.equal(h.calls.filter((call) => WRITE_TOOLS.includes(call.slug)).length, writeCount);
 }
-for (const behavior of ['ambiguous', 'tool-failure', 'malformed-success']) {
+for (const behavior of ['ambiguous', 'tool-failure', 'malformed-success', 'platform-error', 'contradictory-success', 'missing-data', 'array-data']) {
   const h = harness(behavior);
   const { draft: d, approval: a } = await approved(h);
   await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }), (e) => e.code === 'send_ambiguous_reconciliation_required');
-  await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }));
+  await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }), (e) => e.code === 'send_ambiguous_reconciliation_required');
   await assert.rejects(() => h.workflow().workflow.requestReview({ draftId: d.id, actorId: ACTOR }));
   await assert.rejects(() => h.workflow().workflow.edit({ draftId: d.id, body: 'Retry', actorId: ACTOR }));
   assert.equal(h.calls.filter((c) => c.slug === 'OUTLOOK_SEND_DRAFT').length, 1);
   assert.equal((await h.workflow().workflow.listSentHistory()).length, 0);
   assert.ok((await h.workflow().workflow.listAudit()).some((e) => e.eventType === 'SEND_AMBIGUOUS'));
 }
+const pending = harness();
+const pendingApproved = await approved(pending);
+const pendingRecord = await pending.store.get(`approval:${pendingApproved.approval.id}`);
+await pending.store.put(`approval:${pendingRecord.id}`, { ...pendingRecord, state: 'SENDING' });
+await assert.rejects(() => pending.workflow().workflow.send({ approvalId: pendingRecord.id, actorId: ACTOR }), (e) => e.code === 'send_in_progress_reconciliation_required');
+assert.equal(pending.calls.some((call) => WRITE_TOOLS.includes(call.slug)), false);
+
+// Caller input cannot choose a proxy method, target, fields or headers.
+let boundedRead;
+const boundedClient = createComposioClient({ apiKey: 'synthetic-test-key', fetchImpl: async (_url, options) => {
+  boundedRead = JSON.parse(options.body);
+  return new Response(JSON.stringify({ status: 200, data: { id: 'synthetic-draft' } }));
+} });
+await boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: '../draft?query=1', endpoint: 'https://synthetic.test', method: 'DELETE' });
+assert.equal(boundedRead.endpoint, 'https://graph.microsoft.com/v1.0/me/messages/..%2Fdraft%3Fquery%3D1');
+assert.equal(boundedRead.method, 'GET');
+assert.equal(boundedRead.toolkit_slug, 'outlook');
+await assert.rejects(() => boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: 'x'.repeat(241) }), (e) => e.code === 'invalid_draft_id');
 for (const mode of ['edited', 'expired', 'account-switch']) {
   const h = harness();
   const { draft: d, approval: a } = await approved(h);

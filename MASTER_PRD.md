@@ -9,7 +9,7 @@ As of **2026-10-01**, Gmail is the proven production baseline and Outlook / Micr
 - Outlook authorization, Connected state, provider switching and real Mail listing are production-verified.
 - The Outlook stateless Explain locator bug is fixed, merged on main at `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6`, CI run 291 passed, and Netlify production deploy `6abdbdab668c0b00082e5690` is READY.
 - COMPOSIO-05A passed on 2026-10-01 by owner-attested post-fix production iPhone Explain, Important, both Ask questions and Gmail switch-back UAT; closeout main `ba84ce9175c6550dfcaa8d32a06f410c6f7c51c3`, CI 294 passed, Netlify deploy `6abdeeae5de263000880774d` READY.
-- COMPOSIO-05B is implemented and synthetically tested using the shared approval service and three discovered minimum write tools. Production iPhone approved-send/receipt/history/audit UAT remains required; 05B is not passed.
+- COMPOSIO-05B is implemented using the shared approval service and three discovered minimum write tools. Production iPhone sends exposed ambiguous failures on 2026-10-01; response-contract, exact readback and blocked-send UI repairs are synthetically tested. Controlled post-fix iPhone send/receipt/thread/history/audit UAT remains required; 05B is not passed.
 - Yahoo and generic IMAP/SMTP remain deferred.
 
 The earlier direct-Google OAuth onboarding story is superseded by the production Composio integration and must not be rebuilt unless the architecture is deliberately changed. The product remains provider-neutral; Composio is infrastructure beneath the existing provider boundary, not a separate product.
