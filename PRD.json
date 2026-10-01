@@ -478,14 +478,14 @@
         "Provider selection is not persisted in localStorage/sessionStorage",
         "Production iPhone can connect Outlook, switch to Outlook, list the available mailbox message and Explain it"
       ],
-      "evidence": "Implementation complete on feature/composio-05a-outlook-read. Live read-only Composio proof: OUTLOOK_GET_PROFILE returned the authenticated Microsoft profile; Inbox query returned zero messages; folder inventory confirmed Inbox 0 and Sent Items 1; the one Sent Items message was retrieved by bounded metadata query and OUTLOOK_GET_MESSAGE without modifying mailbox state. CI run 274 passed npm test at b376d19a081c5bf034cb23f3df9b3b548bc4ad2f. Production Platform Outlook connection/iPhone UAT remains pending after deployment. The ChatGPT-hosted private Outlook connection used for live proof is not treated as the production Life Agent Platform connection."
+      "evidence": "Implementation complete on feature/composio-05a-outlook-read. Live read-only Composio proof: OUTLOOK_GET_PROFILE returned the authenticated Microsoft profile; Inbox query returned zero messages; folder inventory confirmed Inbox 0 and Sent Items 1; the one Sent Items message was retrieved by bounded metadata query and OUTLOOK_GET_MESSAGE without modifying mailbox state. CI run 274 passed npm test at b376d19a081c5bf034cb23f3df9b3b548bc4ad2f. Production Platform Outlook connection/iPhone UAT remains pending after deployment. The ChatGPT-hosted private Outlook connection used for live proof is not treated as the production Life Agent Platform connection. Production iPhone UAT then confirmed Outlook connection and real Mail listing, but Explain initially failed. Root cause: long Microsoft message IDs were hashed into bounded internal IDs and only reverse-mapped in an in-memory provider cache; a fresh Netlify function instance lost that mapping. Fix: preserve the original opaque providerMessageId as a non-secret Explain locator across Mail/Important/Ask while keeping bounded internal IDs unchanged. Live read-only trace confirmed OUTLOOK_GET_MESSAGE succeeds with the original Microsoft ID. CI run 287 passed the stateless-provider regression and full suite at 0eee33daed13f9f51d0c19b227a35875d9e41ae4. Explain/Important/Ask production iPhone retest remains pending."
     }
   ],
   "current_pilot": {
     "provider": "gmail",
     "required_connected_accounts": 1,
-    "status": "composio_05a_ready_for_production_outlook_uat",
-    "note": "Outlook 05A implementation and live read-only tool proof passed. Deploy, then connect Outlook once inside the Life Agent Platform flow and complete iPhone Mail/Explain UAT."
+    "status": "composio_05a_outlook_explain_fix_ready_for_uat",
+    "note": "Outlook connect + Mail passed production iPhone UAT. Stateless Explain locator bug fixed and CI green; production retest of Explain, Important and Ask pending."
   },
   "deferred_providers": [
     "outlook",
