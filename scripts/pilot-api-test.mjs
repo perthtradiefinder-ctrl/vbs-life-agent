@@ -171,6 +171,8 @@ assert.equal(response.status, 200);
 const outlookMail = await read(response);
 assert.equal(outlookMail.provider, 'outlook');
 assert.equal(outlookMail.items.length, 2);
+assert.ok(typeof outlookMail.items[0].explainId === 'string' && outlookMail.items[0].explainId.length > 0);
+assert.notEqual(outlookMail.items[0].explainId, outlookMail.items[0].id);
 assert.equal(JSON.stringify(outlookMail).includes('Synthetic message body'), false);
 
 response = await handlePilotRequest(authenticatedRequest('/outlook/important'), {
@@ -179,7 +181,11 @@ response = await handlePilotRequest(authenticatedRequest('/outlook/important'), 
   authenticate: authenticated
 });
 assert.equal(response.status, 200);
-assert.ok(Array.isArray((await read(response)).items));
+const outlookImportant = await read(response);
+assert.ok(Array.isArray(outlookImportant.items));
+if (outlookImportant.items.length > 0) {
+  assert.ok(typeof outlookImportant.items[0].evidence.explainId === 'string' && outlookImportant.items[0].evidence.explainId.length > 0);
+}
 
 response = await handlePilotRequest(authenticatedRequest('/outlook/ask', {
   method: 'POST',
@@ -191,7 +197,9 @@ response = await handlePilotRequest(authenticatedRequest('/outlook/ask', {
   authenticate: authenticated
 });
 assert.equal(response.status, 200);
-assert.equal((await read(response)).grounded, true);
+const outlookAsk = await read(response);
+assert.equal(outlookAsk.grounded, true);
+assert.ok(outlookAsk.evidence.every((item) => typeof item.explainId === 'string' && item.explainId.length > 0));
 
 response = await handlePilotRequest(authenticatedRequest('/outlook/explain?messageId=message_fake_primary_1'), {
   outlookProvider: provider,

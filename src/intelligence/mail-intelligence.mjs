@@ -209,6 +209,7 @@ function evidenceFrom(message) {
     evidenceId: `mail:${message.accountId}:${message.id}`,
     accountId: message.accountId,
     messageId: message.id,
+    providerMessageId: message.providerMessageId || null,
     threadId: message.threadId,
     sender: {
       name: message.sender?.name || '',
@@ -281,7 +282,7 @@ export class MailIntelligence {
 
   async explainMessage({ accountId, messageId } = {}) {
     requiredText(accountId, 'Account ID', 96);
-    requiredText(messageId, 'Message ID', 160);
+    requiredText(messageId, 'Message ID', 240);
     const result = await this.#provider.getMessage({
       accountId,
       messageId,

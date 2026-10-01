@@ -380,12 +380,13 @@ function renderEvidenceItem(evidence, index) {
   const date = evidence.timestamp ? new Date(evidence.timestamp).toLocaleDateString('en-AU') : '';
   text.textContent = [label, sender, evidence.subject || '(no subject)', date].filter(Boolean).join(' · ');
   item.append(text);
-  if (evidence.messageId) {
+  const explainId = evidence.explainId || evidence.providerMessageId || evidence.messageId;
+  if (explainId) {
     const explain = document.createElement('button');
     explain.type = 'button';
     explain.className = 'evidence-action';
     explain.textContent = 'Explain';
-    explain.dataset.messageId = evidence.messageId;
+    explain.dataset.messageId = explainId;
     item.append(explain);
   }
   return item;
@@ -636,12 +637,13 @@ function renderImportantItem(item) {
   tag.className = 'signal-tag';
   tag.textContent = item.classification?.category === 'security_review' ? 'Security review' : 'Important';
   actions.append(tag);
-  if (item.evidence?.messageId) {
+  const explainId = item.evidence?.explainId || item.evidence?.providerMessageId || item.evidence?.messageId;
+  if (explainId) {
     const explain = document.createElement('button');
     explain.type = 'button';
     explain.className = 'record-action';
     explain.textContent = 'Explain';
-    explain.dataset.messageId = item.evidence.messageId;
+    explain.dataset.messageId = explainId;
     actions.append(explain);
   }
   body.append(top, title, summary, actions);
@@ -699,7 +701,7 @@ function renderMailItem(item) {
   explain.type = 'button';
   explain.className = 'mail-row__explain';
   explain.textContent = 'Explain';
-  explain.dataset.messageId = item.id;
+  explain.dataset.messageId = item.explainId || item.id;
   if (item.readState === 'unread') card.classList.add('mail-row--unread');
   card.append(main, meta, explain);
   return card;

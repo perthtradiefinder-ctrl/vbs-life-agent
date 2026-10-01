@@ -128,9 +128,10 @@ export function createPilotOutlookProvider({
   });
 }
 
-function normalizeMailItem(message) {
+function normalizeMailItem(message, { includeProviderLocator = false } = {}) {
   return {
     id: message.id,
+    ...(includeProviderLocator && message.providerMessageId ? { explainId: message.providerMessageId } : {}),
     sender: { name: message.sender?.name || '', address: message.sender?.address || '' },
     subject: message.subject || '(no subject)',
     timestamp: message.timestamp,
@@ -239,7 +240,7 @@ export async function handlePilotRequest(request, {
       const result = await outlookProvider.search({ accountId: outlookAccountId, query: '', limit: 10 });
       return json({
         provider: 'outlook',
-        items: result.items.slice(0, 10).map(normalizeMailItem),
+        items: result.items.slice(0, 10).map((message) => normalizeMailItem(message, { includeProviderLocator: true })),
         nextCursor: result.nextCursor || null
       });
     }
@@ -258,7 +259,10 @@ export async function handlePilotRequest(request, {
           suspiciousIndicators: item.suspiciousIndicators,
           suspiciousVerdict: item.suspiciousVerdict,
           importance: item.importance,
-          evidence: item.evidence
+          evidence: {
+            ...item.evidence,
+            explainId: item.evidence.providerMessageId || item.evidence.messageId
+          }
         }))
       });
     }
@@ -270,11 +274,18 @@ export async function handlePilotRequest(request, {
       try { body = JSON.parse(raw || '{}'); } catch { throw new EmailProviderError('invalid_request'); }
       const question = requireQuestion(body.question);
       const intelligence = new MailIntelligence({ provider: outlookProvider });
-      return json(await intelligence.answer({
+      const answer = await intelligence.answer({
         accountId: outlookAccountId,
         question,
         limit: 5
-      }));
+      });
+      return json({
+        ...answer,
+        evidence: (answer.evidence || []).map((item) => ({
+          ...item,
+          explainId: item.providerMessageId || item.messageId
+        }))
+      });
     }
 
     if (route === 'outlook/explain' && request.method === 'GET') {
