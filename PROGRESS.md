@@ -4,9 +4,10 @@
 
 This checkpoint supersedes older "current checkpoint", Gmail OAuth blocker and provider-deferral notes below where they conflict. Historical sections are retained only as evidence of the build path.
 
-- **GitHub main:** `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6` — Merge COMPOSIO-05A Outlook Explain fix.
-- **GitHub CI:** Life Agent CI run **291** — PASS on that exact main commit.
-- **Netlify production:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; deploy `6abdbdab668c0b00082e5690` — READY and built from the exact main commit above.
+- **Production application-code baseline:** `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6` — Merge COMPOSIO-05A Outlook Explain fix.
+- **Application CI:** Life Agent CI run **291** — PASS on that exact application-code commit.
+- **Control-state reconciliation:** commit `51bee3f4d1bc2aba11155d259f749465caea78a0` updated `PRD.json`, `MASTER_PRD.md` and `PROGRESS.md`; Life Agent CI run **292** passed. This reconciliation is documentation/build-control only and does not change the verified Outlook application code.
+- **Verified Netlify evidence:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; application deploy `6abdbdab668c0b00082e5690` was READY at `61c9d1c2...`. Netlify then auto-deployed the control reconciliation as deploy `6abdd688e341720008648f51`, READY from `51bee3f4...`; one `pilot` function remained at `/api/pilot/*` and the deploy secret scan found zero matches across 2,887 files.
 - **Netlify safety evidence:** one `pilot` function at `/api/pilot/*`; production secret scan found zero matches across 2,887 files.
 - **Gmail:** production baseline PASSED through COMPOSIO-03 / 04A / 04B / 04C — connect, bounded Mail, Important, Ask, Explain, draft/edit/review, explicit approval, separate send, receipt, Sent history and sanitized audit trail.
 - **Outlook / Microsoft 365:** COMPOSIO-05A is the only active incomplete story. Production iPhone authorization, Connected state, provider switching, Gmail coexistence and real Outlook Mail listing have passed. Outlook remains read-only.
