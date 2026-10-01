@@ -1,6 +1,6 @@
 {
   "product": "VBS Life Agent",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "positioning": "Personal AI assistant for email and everyday admin",
   "pilot_user": "Mum is first pilot; product is not marketed specifically to mothers",
   "providers": [
@@ -164,7 +164,7 @@
       "section": "LA-05",
       "title": "Complete production Gmail OAuth connection flow",
       "passes": false,
-      "blocked": false,
+      "blocked": true,
       "dependencies": [
         "LA-05-01",
         "LA-05-02",
@@ -182,7 +182,9 @@
         "After connection, /api/pilot/status reports connected and Mail, Important and Ask retrieve bounded live Gmail evidence",
         "Disconnect or re-authorisation can invalidate the stored provider credential without deleting unrelated local reminders or people data"
       ],
-      "evidence": "Built, merged and deployed but not yet passed because owner consent and authenticated live retrieval remain outstanding. Application commit 58545b74e766f328fd7b21459ee484def0753ba6 and GitHub Actions run 36575995359 passed the full suite. The Mail screen exposes Connect Gmail and Disconnect Gmail. The shared pilot API includes server-side OAuth start, callback and disconnect routes; start uses a one-time signed state cookie plus PKCE and redirects only to Google's configured authorization endpoint. The callback consumes the stored state before code exchange, accepts only gmail.readonly, verifies the Gmail profile against the sealed pilot-owner fingerprint, stores the refresh token through the AES-256-GCM AsyncCredentialVault in durable site-scoped storage, and issues an opaque revocable session backed by a durable server-side record. Disconnect deletes the provider credential and revokes the session without touching local reminders or people. Netlify production deploy 6abbbf6f3c6271160943e2dc is ready with one function and zero secret-scan matches. After the existing Gmail refresh token was bootstrapped into the sealed Blob-backed vault, GMAIL_REFRESH_TOKEN was removed from the deployment environment and the site was redeployed; anonymous status still returned exactly 401 authentication_required and OAuth start still returned a Google 302 using the sealed owner anchor. The exact callback URI, owner consent and authenticated bounded Status, Mail, Important and Ask retrieval must still be verified before passes can be set true."
+      "evidence": "Closed from the active build path as a superseded direct-Google OAuth implementation. Its original PKCE/sealed-refresh-token route was built and deployed but was never marked passed under its original acceptance wording. The production Gmail connection was subsequently completed through the server-side Composio Platform integration in COMPOSIO-03, and COMPOSIO-04A/04B/04C proved bounded live Gmail intelligence, explicit approval/send, receipt, Sent history and audit trail on iPhone. Do not recreate or resume the obsolete direct-OAuth path unless the architecture is deliberately changed again.",
+      "superseded": true,
+      "superseded_by": "COMPOSIO-03"
     },
     {
       "id": "LA-06-01",
@@ -205,7 +207,9 @@
         "Mail.ReadBasic mode does not issue body reads or Graph search queries, and Outlook has no direct draft or send path",
         "A bounded live smoke test uses a dedicated Outlook test account and never prints mailbox content"
       ],
-      "evidence": "Built locally and covered by synthetic Outlook Graph transport/provider tests. npm test and npm run provider:test passed. npm run live:outlook exited 2 before making a request because OUTLOOK_LIVE_ACCESS_TOKEN is not configured for a dedicated Outlook test account; no live Outlook evidence is claimed. Live activation is deferred by owner until additional account setup can be completed on a computer; this story is not a blocker for the current Gmail-only pilot."
+      "evidence": "The direct Microsoft Graph adapter remains reference/tested implementation and is not the active production transport. Outlook production activation now runs through the existing provider-neutral EmailProvider/MailIntelligence boundaries with Composio under COMPOSIO-05A. Do not revive a separate Outlook application or duplicate intelligence path.",
+      "superseded_for_current_runtime": true,
+      "superseded_by": "COMPOSIO-05A"
     },
     {
       "id": "LA-07-01",
@@ -283,10 +287,11 @@
       "section": "LA-10",
       "title": "Complete PWA reminders people and Gmail pilot",
       "passes": false,
-      "blocked": true,
+      "blocked": false,
       "dependencies": [
         "LA-09-01",
-        "LA-05-03"
+        "COMPOSIO-04C",
+        "COMPOSIO-05B"
       ],
       "verification": [
         "npm test",
@@ -303,7 +308,7 @@
         "A reconciliation/rollback runbook exists for ambiguous sends, non-ambiguous failures, outbound disablement and PWA reset",
         "The final iPhone pilot must be deployed over HTTPS and manually pass the functional Ask/Mail plus navigation/reminders/people critical path before LA-10 is marked passed"
       ],
-      "evidence": "Initial production iPhone UAT failed: navigation worked but the deployed experience remained shell-like and Gmail could not be connected from the product. The latest application-code checkpoint 509f95905cdf0bdf2763899d6b66a92d2e092528 contains the functional PWA/server correction, Netlify TOML repair and configured-provider account-ID fix. Airtable last verified the existing Netlify production deploy at that same application-code checkpoint; subsequent repository changes are documentation/control reconciliation only and deployment parity must be re-read before a release claim. Source inspection shows the active functional dependency is LA-05-03: Gmail OAuth primitives exist, but there is no Connect Gmail UI, no server OAuth start/state/PKCE route, no callback/code-exchange/token-storage journey, and no owner-verified live mailbox connection from the product. LA-10 remains blocked until LA-05-03 passes and the final iPhone critical-path UAT is repeated."
+      "evidence": "The PWA/server correction is built and Gmail production workflows are proven. Final LA-10 closeout is dependency-gated behind the active Outlook expansion sequence: COMPOSIO-05A final read/intelligence UAT, then COMPOSIO-05B approved Outlook reply workflow. After those pass, repeat the final iPhone critical path for PWA/navigation/reminders/people and record the release evidence."
     },
     {
       "id": "COMPOSIO-02",
@@ -479,16 +484,50 @@
         "Production iPhone can connect Outlook, switch to Outlook, list the available mailbox message and Explain it"
       ],
       "evidence": "Implementation complete on feature/composio-05a-outlook-read. Live read-only Composio proof: OUTLOOK_GET_PROFILE returned the authenticated Microsoft profile; Inbox query returned zero messages; folder inventory confirmed Inbox 0 and Sent Items 1; the one Sent Items message was retrieved by bounded metadata query and OUTLOOK_GET_MESSAGE without modifying mailbox state. CI run 274 passed npm test at b376d19a081c5bf034cb23f3df9b3b548bc4ad2f. Production Platform Outlook connection/iPhone UAT remains pending after deployment. The ChatGPT-hosted private Outlook connection used for live proof is not treated as the production Life Agent Platform connection. Production iPhone UAT then confirmed Outlook connection and real Mail listing, but Explain initially failed. Root cause: long Microsoft message IDs were hashed into bounded internal IDs and only reverse-mapped in an in-memory provider cache; a fresh Netlify function instance lost that mapping. Fix: preserve the original opaque providerMessageId as a non-secret Explain locator across Mail/Important/Ask while keeping bounded internal IDs unchanged. Live read-only trace confirmed OUTLOOK_GET_MESSAGE succeeds with the original Microsoft ID. CI run 287 passed the stateless-provider regression and full suite at 0eee33daed13f9f51d0c19b227a35875d9e41ae4. Explain/Important/Ask production iPhone retest remains pending."
+    },
+    {
+      "id": "COMPOSIO-05B",
+      "section": "COMPOSIO",
+      "title": "Outlook Approved Reply Workflow",
+      "passes": false,
+      "blocked": false,
+      "dependencies": [
+        "COMPOSIO-05A"
+      ],
+      "verification": [
+        "Discover and explicitly allowlist the minimum Outlook Composio write tools required for draft/send",
+        "Full npm test suite",
+        "Provider-neutral approval/reply regression tests",
+        "Outlook synthetic approved-send and ambiguous-failure tests",
+        "Production iPhone draft → edit → review → explicit approval → separate send UAT",
+        "Sent history and audit trail show the approved Outlook send without exposing sensitive values"
+      ],
+      "acceptance": [
+        "Reuse the existing provider-neutral reply workflow and shared approval service; do not create Outlook-specific application logic above the adapter boundary",
+        "No Outlook write tool is enabled until its exact Composio schema is discovered, minimally allowlisted and synthetically tested",
+        "Draft preparation does not send or modify mailbox state",
+        "Review locks exact provider account, recipient, subject/body/thread context and content hash",
+        "Any content change invalidates approval",
+        "Explicit approval alone never sends; a separate Send action is required",
+        "Approval expires, is single-use and duplicate-send protection remains active",
+        "Ambiguous provider failures are not automatically retried",
+        "Successful Outlook sends appear in bounded Sent history and sanitized audit trail",
+        "Gmail production behavior remains unchanged"
+      ],
+      "evidence": "Not started. This is the next story only after COMPOSIO-05A production iPhone Explain, Important and Ask retest passes."
     }
   ],
   "current_pilot": {
-    "provider": "gmail",
-    "required_connected_accounts": 1,
-    "status": "composio_05a_outlook_explain_fix_ready_for_uat",
-    "note": "Outlook connect + Mail passed production iPhone UAT. Stateless Explain locator bug fixed and CI green; production retest of Explain, Important and Ask pending."
+    "providers": [
+      "gmail",
+      "outlook"
+    ],
+    "gmail_status": "production_passed",
+    "outlook_status": "composio_05a_final_uat",
+    "status": "composio_05a_outlook_explain_fix_deployed_retest_pending",
+    "note": "Gmail connect/read/intelligence/approved-send/history/audit are passed in production. Outlook connect and Mail listing passed; the stateless Explain fix is deployed on main and production. Retest Explain, Important and Ask before closing COMPOSIO-05A."
   },
   "deferred_providers": [
-    "outlook",
     "yahoo",
     "generic_imap_smtp"
   ]

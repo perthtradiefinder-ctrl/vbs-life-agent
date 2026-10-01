@@ -1,5 +1,39 @@
 # Progress
 
+## Authoritative checkpoint — 2026-10-01
+
+This checkpoint supersedes older "current checkpoint", Gmail OAuth blocker and provider-deferral notes below where they conflict. Historical sections are retained only as evidence of the build path.
+
+- **GitHub main:** `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6` — Merge COMPOSIO-05A Outlook Explain fix.
+- **GitHub CI:** Life Agent CI run **291** — PASS on that exact main commit.
+- **Netlify production:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; deploy `6abdbdab668c0b00082e5690` — READY and built from the exact main commit above.
+- **Netlify safety evidence:** one `pilot` function at `/api/pilot/*`; production secret scan found zero matches across 2,887 files.
+- **Gmail:** production baseline PASSED through COMPOSIO-03 / 04A / 04B / 04C — connect, bounded Mail, Important, Ask, Explain, draft/edit/review, explicit approval, separate send, receipt, Sent history and sanitized audit trail.
+- **Outlook / Microsoft 365:** COMPOSIO-05A is the only active incomplete story. Production iPhone authorization, Connected state, provider switching, Gmail coexistence and real Outlook Mail listing have passed. Outlook remains read-only.
+- **Outlook Explain fix:** long Microsoft message IDs now preserve the original opaque provider ID as the selected-message Explain locator while bounded internal IDs remain unchanged. The regression recreates the provider between list and Explain to match Netlify serverless behavior.
+- **Remaining COMPOSIO-05A UAT:** with Outlook active, verify **Explain**, **Important**, **Ask → "What needs my attention?"**, and **Ask → "What are these Microsoft account emails about?"**.
+- **Next story after 05A:** COMPOSIO-05B — Outlook Approved Reply Workflow, reusing the Gmail approval state machine and enabling no write tool until exact Composio schemas are discovered, minimally allowlisted and synthetically tested.
+- **Final closeout after 05B:** LA-10-01 final iPhone PWA/navigation/reminders/people critical-path UAT and release evidence.
+- **Deferred providers:** Yahoo and generic IMAP/SMTP.
+- **Superseded path:** LA-05-03 direct-Google OAuth onboarding is no longer an active build path; production Gmail is already connected and verified through Composio. Do not recreate completed Gmail work.
+
+### Security-invariant check
+
+- Provider credentials and Composio sessions remain server-side.
+- Reads remain bounded; no full-mailbox ingestion is introduced.
+- Attachment content is not fetched by default.
+- The model has no direct send authority.
+- Every consequential send remains behind Draft → Review → Explicit Approval → separate Send.
+- Content edits invalidate approval; approval is expiring, single-use and duplicate-protected.
+- Ambiguous provider failures are not blindly retried.
+- Gmail production behavior must remain stable while Outlook is extended.
+
+### Remaining execution path
+
+1. **COMPOSIO-05A:** final Outlook Explain / Important / Ask production iPhone retest.
+2. **COMPOSIO-05B:** Outlook approved-reply workflow and live send UAT.
+3. **LA-10-01:** final PWA/reminders/people release UAT and closeout.
+
 ## COMPOSIO-05A Outlook / Microsoft 365
 
 Status: **IMPLEMENTATION + LIVE READ-ONLY TOOL PROOF PASSED; production iPhone UAT pending.**

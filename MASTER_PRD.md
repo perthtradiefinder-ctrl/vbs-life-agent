@@ -1,6 +1,20 @@
 # VBS Life Agent — Master PRD
 
-## Current release decision — Gmail-first pilot
+## Current release decision — Gmail production baseline complete; Outlook expansion active
+
+As of **2026-10-01**, Gmail is the proven production baseline and Outlook / Microsoft 365 is the active expansion.
+
+- Gmail connection, bounded Mail, Important, Ask and Explain are production-verified through the provider-neutral Life Agent boundary with Composio.
+- Gmail draft → edit → review → explicit approval → separate send, receipt, Sent history and sanitized audit trail are production-verified on iPhone.
+- Outlook authorization, Connected state, provider switching and real Mail listing are production-verified.
+- The Outlook stateless Explain locator bug is fixed, merged on main at `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6`, CI run 291 passed, and Netlify production deploy `6abdbdab668c0b00082e5690` is READY.
+- COMPOSIO-05A remains open only for the production iPhone retest of Explain, Important and Ask.
+- After COMPOSIO-05A passes, COMPOSIO-05B adds Outlook approved replies by reusing the existing shared approval service.
+- Yahoo and generic IMAP/SMTP remain deferred.
+
+The earlier direct-Google OAuth onboarding story is superseded by the production Composio integration and must not be rebuilt unless the architecture is deliberately changed. The product remains provider-neutral; Composio is infrastructure beneath the existing provider boundary, not a separate product.
+
+## Historical release decision — Gmail-first pilot
 
 The current VBS Life Agent pilot requires **one connected Gmail account**.
 
@@ -53,17 +67,20 @@ All provider sends use one shared approval service. Approval binds the exact pro
 
 ## Provider plan
 
-### Active now
+### Production baseline
 
-1. **Gmail** — Google OAuth 2.0 and Gmail API. Read/search live smoke has passed. Gmail is the sole provider required for the current pilot.
+1. **Gmail** — ACTIVE and production-verified through the shared provider-neutral runtime with Composio. Bounded read/search, grounded intelligence, approved send, Sent history and audit trail have passed live iPhone UAT.
 
-### Deferred until owner setup is available
+### Active expansion
 
-2. **Outlook/Hotmail/Microsoft 365** — Microsoft identity platform OAuth and Microsoft Graph.
-3. **Yahoo** — TLS IMAP/SMTP private-pilot profile using supported server-side authentication.
-4. **Generic mail** — TLS IMAP/SMTP with explicit capability configuration.
+2. **Outlook/Hotmail/Microsoft 365** — ACTIVE through Composio behind the same provider-neutral EmailProvider and MailIntelligence boundaries. Connect and Mail listing pass in production. COMPOSIO-05A final Explain/Important/Ask retest is pending. Outlook remains read-only until COMPOSIO-05B explicitly discovers and gates the minimum write tools behind the shared approval service.
 
-Deferred providers must still pass their own conformance and bounded live smoke gates before they are activated.
+### Deferred
+
+3. **Yahoo** — TLS IMAP/SMTP private-pilot profile remains deferred.
+4. **Generic mail** — TLS IMAP/SMTP with explicit capability configuration remains deferred.
+
+No provider-specific application may bypass the shared approval service or duplicate the intelligence layer.
 
 ## Build sequence
 
@@ -114,6 +131,17 @@ The existing security requirements remain unchanged:
 - Human approval before every consequential send.
 - Approval invalidation after any recipient, subject, body or content-hash change.
 - Single-use approval, duplicate-send protection and safe ambiguous-failure handling.
+
+## Definition of done — current active expansion
+
+The current expansion is complete when:
+
+1. COMPOSIO-05A passes production iPhone Explain, Important and Ask on Outlook while Outlook remains read-only.
+2. COMPOSIO-05B proves Outlook draft → edit → review → explicit approval → separate send through the existing shared approval service.
+3. Outlook Sent history and sanitized audit trail pass production UAT.
+4. Gmail production behavior remains unchanged.
+5. LA-10 final iPhone PWA/navigation/reminders/people critical path passes and release evidence is recorded.
+6. Security invariants remain intact: server-side credentials, bounded retrieval, no attachment-content ingestion by default, exact-content approval, single-use approval, duplicate protection and no blind resend after ambiguous provider failure.
 
 ## Definition of done — current Gmail pilot
 
