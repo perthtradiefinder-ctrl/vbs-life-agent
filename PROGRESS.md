@@ -1,59 +1,70 @@
 # Progress
 
-## Authoritative checkpoint — 2026-10-01
+## Authoritative checkpoint — 2026-10-01 — COMPOSIO-05A passed
 
-This checkpoint supersedes older "current checkpoint", Gmail OAuth blocker and provider-deferral notes below where they conflict. Historical sections are retained only as evidence of the build path.
+This checkpoint supersedes older pending Outlook UAT, Gmail OAuth blocker and provider-deferral notes below where they conflict. Historical sections are retained only as evidence of the build path.
 
-- **Production application-code baseline:** `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6` — Merge COMPOSIO-05A Outlook Explain fix.
-- **Application CI:** Life Agent CI run **291** — PASS on that exact application-code commit.
-- **Control-state reconciliation:** commit `51bee3f4d1bc2aba11155d259f749465caea78a0` updated `PRD.json`, `MASTER_PRD.md` and `PROGRESS.md`; Life Agent CI run **292** passed. This reconciliation is documentation/build-control only and does not change the verified Outlook application code.
-- **Verified Netlify evidence:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; application deploy `6abdbdab668c0b00082e5690` was READY at `61c9d1c2...`. Netlify then auto-deployed the control reconciliation as deploy `6abdd688e341720008648f51`, READY from `51bee3f4...`; one `pilot` function remained at `/api/pilot/*` and the deploy secret scan found zero matches across 2,887 files.
-- **Netlify safety evidence:** one `pilot` function at `/api/pilot/*`; production secret scan found zero matches across 2,887 files.
-- **Gmail:** production baseline PASSED through COMPOSIO-03 / 04A / 04B / 04C — connect, bounded Mail, Important, Ask, Explain, draft/edit/review, explicit approval, separate send, receipt, Sent history and sanitized audit trail.
-- **Outlook / Microsoft 365:** COMPOSIO-05A is the only active incomplete story. Production iPhone authorization, Connected state, provider switching, Gmail coexistence and real Outlook Mail listing have passed. Outlook remains read-only.
-- **Outlook Explain fix:** long Microsoft message IDs now preserve the original opaque provider ID as the selected-message Explain locator while bounded internal IDs remain unchanged. The regression recreates the provider between list and Explain to match Netlify serverless behavior.
-- **Remaining COMPOSIO-05A UAT:** with Outlook active, verify **Explain**, **Important**, **Ask → "What needs my attention?"**, and **Ask → "What are these Microsoft account emails about?"**.
-- **Next story after 05A:** COMPOSIO-05B — Outlook Approved Reply Workflow, reusing the Gmail approval state machine and enabling no write tool until exact Composio schemas are discovered, minimally allowlisted and synthetically tested.
+- **Production application-code baseline:** `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6` — Merge COMPOSIO-05A Outlook Explain fix. Application CI run **291** passed.
+- **Pre-closeout GitHub main:** `7dd97d436fd39b172aeddbb303820909237bb20b`; Life Agent CI run **293** / `36811898359` passed. Its later control-document changes preserved the application code.
+- **Pre-closeout production deployment:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; deploy `6abdd71d517d81000735d913` READY from that exact main commit, one `pilot` function at `/api/pilot/*`, zero secret-scan matches across 2,887 files.
+- **Gmail:** production baseline PASSED through COMPOSIO-03 / 04A / 04B / 04C — connect, bounded Mail, Important, Ask, Explain, draft/edit/review, explicit approval, separate send, receipt, Sent history and sanitized audit trail. The owner confirmed Gmail Mail/Explain/Ask still work after switching back from Outlook.
+- **Outlook / Microsoft 365:** **COMPOSIO-05A PASSED** after the owner confirmed the post-fix production iPhone checklist with `Pass` on 2026-10-01 at 13:21 AWST. Outlook remains read-only.
+- **Next eligible story:** **COMPOSIO-05B — Outlook Approved Reply Workflow**. Not started in this iteration.
 - **Final closeout after 05B:** LA-10-01 final iPhone PWA/navigation/reminders/people critical-path UAT and release evidence.
 - **Deferred providers:** Yahoo and generic IMAP/SMTP.
-- **Superseded path:** LA-05-03 direct-Google OAuth onboarding is no longer an active build path; production Gmail is already connected and verified through Composio. Do not recreate completed Gmail work.
+- **Superseded path:** LA-05-03 direct-Google OAuth onboarding is no longer active; production Gmail is already connected and verified through Composio. Do not recreate completed Gmail work.
+
+### Production iPhone UAT evidence
+
+The owner's `Pass` directly answers the final iPhone checklist in this VBS Life Agent session and confirms:
+
+1. Outlook active; Mail → selected Microsoft account message → Explain succeeds after the stateless locator fix.
+2. Important succeeds with Outlook selected.
+3. Ask → `What needs my attention?` succeeds.
+4. Ask → `What are these Microsoft account emails about?` succeeds.
+5. Evidence comes from Outlook rather than Gmail.
+6. Outlook exposes no draft/send action.
+7. Switching back to Gmail preserves Mail, Explain and Ask.
+
+This is **owner-attested production iPhone UAT**. It is not agent-observed iPhone interaction or a substitute based on synthetic/mobile-browser tests. No screenshot, mailbox content, provider message locator, authentication credential or Composio session was copied into these control documents.
+
+### Closure verification
+
+- `npm test` — PASS on the exact current-main application source with the updated PRD/progress documents.
+- `npm run site:build` — PASS; only public PWA assets generated.
+- Full suite includes build control, secret scanning, fixture policy, mobile shell, security, provider, grounding, approval, reply, OAuth, pilot API/check and Composio tests.
+- The Outlook regression recreates the provider between list and selected-message retrieval. The original opaque provider locator survives the new serverless instance while internal IDs remain bounded.
+- Supplemental synthetic runtime verification passed Mail → fresh-instance Explain, Important, both exact Ask questions, Outlook-only evidence routing, read-only capabilities and Gmail route isolation.
+- Pre-closeout production checks passed: five public assets match current main; Gmail metadata-only preflight returned 200/ok; ten anonymous Gmail/Outlook API probes returned exactly 401 `authentication_required` with `Cache-Control: no-store`.
+- CI run 293 log checks found no credential-shaped values; deployment secret scan reported zero matches. Production runtime logs were not independently inspected.
+- This closeout changes **PRD.json and PROGRESS.md only**. CI and Netlify deployment for the resulting closeout commit are verified after publishing and reported in the session; the pre-closeout identifiers above are not presented as that later commit's evidence.
 
 ### Security-invariant check
 
-- Provider credentials and Composio sessions remain server-side.
-- Reads remain bounded; no full-mailbox ingestion is introduced.
-- Attachment content is not fetched by default.
-- The model has no direct send authority.
-- Every consequential send remains behind Draft → Review → Explicit Approval → separate Send.
-- Content edits invalidate approval; approval is expiring, single-use and duplicate-protected.
-- Ambiguous provider failures are not blindly retried.
-- Gmail production behavior must remain stable while Outlook is extended.
+- Provider credentials and Composio sessions remain server-side; no secret values were accessed.
+- Outlook's allowlist remains exactly `OUTLOOK_GET_PROFILE`, `OUTLOOK_LIST_MESSAGES`, `OUTLOOK_GET_MESSAGE` and `OUTLOOK_LIST_MAIL_FOLDERS`.
+- No Outlook send, create-message, update or delete tool was enabled; provider draft/send capabilities remain false.
+- Message reads remain bounded to at most 20 per Composio call; no default full-mailbox or attachment-content ingestion.
+- Provider choice and Explain locators are not persisted in localStorage/sessionStorage.
+- Gmail's shared exact-content approval service remains unchanged. Edits invalidate approval; approvals expire, are single-use and duplicate-protected; ambiguous sends are not blindly retried.
+- Grounding, provider isolation, secret-scan, security and approval tests passed.
 
 ### Remaining execution path
 
-1. **COMPOSIO-05A:** final Outlook Explain / Important / Ask production iPhone retest.
-2. **COMPOSIO-05B:** Outlook approved-reply workflow and live send UAT.
-3. **LA-10-01:** final PWA/reminders/people release UAT and closeout.
+1. **COMPOSIO-05B:** discover exact minimum Outlook write-tool schemas, explicitly allowlist and synthetically test them, then reuse the existing shared approval service and complete production iPhone approved-reply UAT.
+2. **LA-10-01:** final PWA/reminders/people release UAT and closeout.
 
 ## COMPOSIO-05A Outlook / Microsoft 365
 
-Status: **IMPLEMENTATION + LIVE READ-ONLY TOOL PROOF PASSED; production iPhone UAT pending.**
+Status: **PASSED — implementation, prior live read-only tool proof and owner-confirmed production iPhone UAT.**
 
-- Outlook reuses the existing provider-neutral `EmailProvider` and `MailIntelligence` architecture.
-- Production Composio session allowlist adds only `OUTLOOK_GET_PROFILE`, `OUTLOOK_LIST_MESSAGES`, `OUTLOOK_GET_MESSAGE` and `OUTLOOK_LIST_MAIL_FOLDERS`.
-- Outlook send/update/delete/create-message capabilities are not enabled in 05A.
-- The PWA can connect Outlook, switch active mail provider between Gmail and Outlook, and route Mail / Important / Ask / Explain through the selected provider.
-- Gmail remains the only provider with the proven explicit approval/send workflow.
-- Outlook reads are bounded to 20 messages per Composio call; internal thread hydration is safely clamped to the same bound.
-- Selected Outlook HTML bodies are converted to plain text before intelligence analysis.
-- Provider choice is kept in-memory only; no `localStorage` or `sessionStorage` persistence was introduced.
-- Live read-only Composio proof passed: Microsoft profile retrieved; Inbox confirmed empty; folder counts confirmed Sent Items contains 1 message; that Sent Items message was retrieved via bounded metadata and selected full-message read.
-- CI run `274` at `b376d19a081c5bf034cb23f3df9b3b548bc4ad2f` passed `npm test`.
-- The private Composio Outlook connection used for tool proof is separate from the Life Agent production Platform connection. Production UAT requires one Outlook authorization from the deployed Life Agent.
-- Production iPhone UAT confirmed Outlook Connected and real Outlook Mail listing. Explain initially failed because long Microsoft message IDs were hashed into internal IDs whose reverse mapping lived only in the in-memory provider instance. Netlify creates a fresh provider instance for the later Explain request, so that mapping was lost.
-- Fix: Outlook Mail / Important / Ask now carry the original opaque Microsoft provider message ID only as the Explain locator. The normal bounded internal ID contract remains unchanged. Provider IDs are not credentials and are not persisted in browser storage.
-- Live read-only trace confirmed `OUTLOOK_GET_MESSAGE` succeeds with the original Microsoft ID; CI run `287` at `0eee33daed13f9f51d0c19b227a35875d9e41ae4` passed the serverless regression and full suite.
-- PWA cache advanced to `v10`. Production iPhone retest of Explain → Important → Ask remains.
+- Outlook reuses the existing provider-neutral `EmailProvider` and `MailIntelligence` architecture and existing Composio Platform project/session model.
+- Prior live proof retrieved the Microsoft profile, bounded Inbox query, folder counts, and selected Sent Items metadata/full message without modifying mailbox state.
+- The earlier iPhone UAT proved connection, Connected state, provider switching, Gmail coexistence and real Mail listing but initially failed Explain.
+- Root cause: long Microsoft IDs were hashed into bounded internal IDs with a reverse lookup held only in one provider instance. Netlify could create a fresh instance for Explain.
+- Fix: retain the original opaque Microsoft ID as the selected-message Explain locator, while the normal bounded internal ID contract remains unchanged. CI run 291 passed the deployed application fix `61c9d1c2...`; PWA cache is `v10`.
+- The owner confirmed the final post-fix iPhone Explain / Important / both Ask questions / Outlook evidence / read-only UI / Gmail switch-back checklist with `Pass` on 2026-10-01 at 13:21 AWST.
+- `PRD.json` now records `passes=true`; COMPOSIO-05B is the next eligible story. No 05B implementation or Outlook write-tool enablement occurred.
 
 
 ## COMPOSIO-04C audit trail and sent history
