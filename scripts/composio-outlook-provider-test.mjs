@@ -30,7 +30,7 @@ const client = {
     if (pageToken) return { value: [], next_page_token: null };
     return {
       value: [{
-        id: 'outlook-message-1',
+        id: 'AQMkSyntheticOutlookMessageIdThatIsDeliberatelyLongEnoughToForceTheInternalHashMappingAcrossServerlessRequests1234567890',
         conversationId: 'outlook-thread-1',
         subject: 'Synthetic Outlook invoice',
         from: { emailAddress: { name: 'Synthetic Sender', address: 'sender@synthetic.test' } },
@@ -130,6 +130,28 @@ assert.equal(full.message.body.text, 'Please pay $125 by 2 October.');
 assert.equal(full.message.body.text.includes('<'), false);
 assert.deepEqual(full.message.attachmentRefs, []);
 
+assert.ok(search.items[0].id.startsWith('message_outlook_'));
+assert.notEqual(search.items[0].id, search.items[0].providerMessageId);
+
+const freshTransport = new ComposioOutlookTransport({
+  client,
+  sessionId: 'trs_outlook_synthetic_fresh'
+});
+const freshProvider = new OutlookEmailProvider({
+  accountId: 'account_outlook_pilot',
+  displayLabel: 'Synthetic Outlook',
+  providerAccountId: 'outlook@synthetic.test',
+  scopes: [GRAPH_MAIL_READ_SCOPE],
+  transport: freshTransport
+});
+const freshExplain = await freshProvider.getMessage({
+  accountId: 'account_outlook_pilot',
+  messageId: search.items[0].providerMessageId,
+  includeBody: true
+});
+assert.equal(freshExplain.message.subject, 'Synthetic Outlook invoice');
+assert.equal(freshExplain.message.body.text, 'Please pay $125 by 2 October.');
+
 const thread = await provider.getThread({
   accountId: 'account_outlook_pilot',
   threadId: search.items[0].threadId,
@@ -154,4 +176,4 @@ await assert.rejects(
   (error) => error instanceof EmailProviderError && error.category === 'not_supported'
 );
 
-console.log('COMPOSIO-05A Outlook provider contract passed: bounded all-folder reads, opaque pagination, HTML-to-text selected hydration and read-only enforcement are intact.');
+console.log('COMPOSIO-05A Outlook provider contract passed: bounded reads and selected hydration survive a fresh serverless provider instance by using the stable provider locator.');
