@@ -514,7 +514,7 @@
         "Successful Outlook sends appear in bounded Sent history and sanitized audit trail",
         "Gmail production behavior remains unchanged"
       ],
-      "evidence": "Not started. This is the next story only after COMPOSIO-05A production iPhone Explain, Important and Ask retest passes."
+      "evidence": "Implemented and synthetically verified on 2026-10-01; production iPhone UAT remains pending, so passes=false. Exact Composio schemas for OUTLOOK_CREATE_DRAFT_REPLY, OUTLOOK_UPDATE_EMAIL and OUTLOOK_SEND_DRAFT were discovered before production enablement and preserved without account/session/credential data in docs/outlook-write-schemas.json. These are the only added write tools. Outlook reuses PilotReplyWorkflow and ApprovalAuthority, with no provider writes during prepare/edit/review/approval. Separate Send verifies a permit bound to provider, internal account, Microsoft profile ID/account label, recipients, subject, body, thread and original opaque message locator. The adapter verifies the new mailbox draft and exact readback before submission and rechecks expiry before each write. A durable atomic send claim prevents concurrent duplicate submissions; ambiguous drafts cannot be reviewed/edited to retry. SEND_DRAFT returns an empty accepted response, so history/audit expose a submission reference rather than inventing a final sent message ID or receipt. Synthetic tests pass for schema arguments, fresh instances, exact binding/readback, account switching, edited/expired approvals, expiry during writes, duplicate/concurrent requests, malformed/failed send responses, ambiguous no-retry behavior, sanitized audit/history and authenticated Outlook routes. npm test and npm run site:build pass, including unchanged Gmail regressions and the stateless Outlook Explain regression. No live Outlook send or delivery receipt is claimed. The exact remaining iPhone gate is in docs/COMPOSIO_05B_OUTLOOK_REPLIES.md. Publishing CI/deploy/public-endpoint evidence is reported after the resulting commit; no later story has been started."
     }
   ],
   "current_pilot": {
@@ -523,9 +523,9 @@
       "outlook"
     ],
     "gmail_status": "production_passed",
-    "outlook_status": "composio_05a_final_uat",
-    "status": "composio_05a_outlook_explain_fix_deployed_retest_pending",
-    "note": "Gmail connect/read/intelligence/approved-send/history/audit are passed in production. Outlook connect and Mail listing passed; the stateless Explain fix is deployed on main and production. Retest Explain, Important and Ask before closing COMPOSIO-05A."
+    "outlook_status": "composio_05a_passed_05b_approved_reply_uat_pending",
+    "status": "composio_05b_implemented_production_uat_pending",
+    "note": "Gmail production remains passed. Outlook 05A connection/read/Explain/Important/Ask passed by owner-attested post-fix production iPhone UAT. Outlook approved replies are implemented and synthetically tested through the shared approval service; 05B remains passes=false until controlled production iPhone approved-send, receipt, history/audit and Gmail regression UAT."
   },
   "deferred_providers": [
     "yahoo",

@@ -8,8 +8,8 @@ As of **2026-10-01**, Gmail is the proven production baseline and Outlook / Micr
 - Gmail draft → edit → review → explicit approval → separate send, receipt, Sent history and sanitized audit trail are production-verified on iPhone.
 - Outlook authorization, Connected state, provider switching and real Mail listing are production-verified.
 - The Outlook stateless Explain locator bug is fixed, merged on main at `61c9d1c2f7b787bf69b55c26971a44e5e6345bf6`, CI run 291 passed, and Netlify production deploy `6abdbdab668c0b00082e5690` is READY.
-- COMPOSIO-05A remains open only for the production iPhone retest of Explain, Important and Ask.
-- After COMPOSIO-05A passes, COMPOSIO-05B adds Outlook approved replies by reusing the existing shared approval service.
+- COMPOSIO-05A passed on 2026-10-01 by owner-attested post-fix production iPhone Explain, Important, both Ask questions and Gmail switch-back UAT; closeout main `ba84ce9175c6550dfcaa8d32a06f410c6f7c51c3`, CI 294 passed, Netlify deploy `6abdeeae5de263000880774d` READY.
+- COMPOSIO-05B is implemented and synthetically tested using the shared approval service and three discovered minimum write tools. Production iPhone approved-send/receipt/history/audit UAT remains required; 05B is not passed.
 - Yahoo and generic IMAP/SMTP remain deferred.
 
 The earlier direct-Google OAuth onboarding story is superseded by the production Composio integration and must not be rebuilt unless the architecture is deliberately changed. The product remains provider-neutral; Composio is infrastructure beneath the existing provider boundary, not a separate product.
@@ -73,7 +73,7 @@ All provider sends use one shared approval service. Approval binds the exact pro
 
 ### Active expansion
 
-2. **Outlook/Hotmail/Microsoft 365** — ACTIVE through Composio behind the same provider-neutral EmailProvider and MailIntelligence boundaries. Connect and Mail listing pass in production. COMPOSIO-05A final Explain/Important/Ask retest is pending. Outlook remains read-only until COMPOSIO-05B explicitly discovers and gates the minimum write tools behind the shared approval service.
+2. **Outlook/Hotmail/Microsoft 365** — ACTIVE through Composio behind the same provider-neutral EmailProvider and MailIntelligence boundaries. Connect and Mail listing pass in production. COMPOSIO-05A passed post-fix production iPhone UAT. COMPOSIO-05B enables only three discovered and synthetically tested write tools behind the shared exact-content approval service; its production approved-send UAT remains pending.
 
 ### Deferred
 

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { computeApprovalHash, normalizeOutboundContent } from '../../approval/content.mjs';
+import { ApprovalPermitError } from '../../approval/authority.mjs';
 import {
   EmailProviderError,
   boundedLimit,
@@ -121,10 +123,11 @@ export class OutlookEmailProvider extends EmailProvider {
   #tenant;
   #scopes;
   #transport;
+  #approvalAuthority;
   #messageIds = new Map();
   #threadIds = new Map();
 
-  constructor({ accountId, displayLabel = 'Outlook account', providerAccountId = 'me', clientId, redirectUri, tenant = 'common', scopes = [GRAPH_MAIL_READ_BASIC_SCOPE], transport } = {}) {
+  constructor({ accountId, displayLabel = 'Outlook account', providerAccountId = 'me', clientId, redirectUri, tenant = 'common', scopes = [GRAPH_MAIL_READ_BASIC_SCOPE], transport, approvalAuthority } = {}) {
     super();
     if (typeof accountId !== 'string' || accountId.length === 0 || typeof displayLabel !== 'string' || displayLabel.length === 0) throw new TypeError('Outlook account identity is required');
     if (!Array.isArray(scopes) || scopes.length === 0 || scopes.some((scope) => ![GRAPH_MAIL_READ_BASIC_SCOPE, GRAPH_MAIL_READ_SCOPE].includes(scope))) throw new TypeError('Outlook adapter scopes are restricted to read-only scopes');
@@ -137,6 +140,7 @@ export class OutlookEmailProvider extends EmailProvider {
     this.#tenant = tenant;
     this.#scopes = new Set(scopes);
     this.#transport = transport;
+    this.#approvalAuthority = approvalAuthority;
   }
 
   #trace(operation, { resourceType, providerId } = {}) {
@@ -149,6 +153,17 @@ export class OutlookEmailProvider extends EmailProvider {
 
   #hasFullRead() {
     return this.#scopes.has(GRAPH_MAIL_READ_SCOPE);
+  }
+
+  #hasApprovedSend() {
+    return typeof this.#approvalAuthority?.consume === 'function' && typeof this.#approvalAuthority?.verify === 'function' && typeof this.#transport.sendApprovedDraft === 'function';
+  }
+
+  async replyContext(message) {
+    const profile = await this.#transport.profile();
+    const accountLabel = profile?.mail || profile?.userPrincipalName;
+    if (!profile?.id || !accountLabel) throw new EmailProviderError('unauthorized');
+    return { subject: /^re:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`, replyToMessageId: message.providerMessageId, providerAccountId: profile.id, accountLabel };
   }
 
   #rememberMessage(providerMessageId) {
@@ -248,7 +263,7 @@ export class OutlookEmailProvider extends EmailProvider {
         metadataSearch: true,
         fullSearch: this.#hasFullRead(),
         draft: false,
-        send: false,
+        send: this.#hasApprovedSend(),
         folders: true,
         threadSupport: true,
         attachmentMetadata: true
@@ -321,8 +336,27 @@ export class OutlookEmailProvider extends EmailProvider {
     throw new EmailProviderError('not_supported', { traceRef: this.#trace('createDraft', { resourceType: 'draft' }) });
   }
 
-  async sendApprovedDraft() {
-    throw new EmailProviderError('not_supported', { traceRef: this.#trace('sendApprovedDraft', { resourceType: 'draft' }) });
+  async sendApprovedDraft({ accountId, recipients, subject, body, threadId, replyToMessageId, providerAccountId, accountLabel, contentHash, idempotencyKey, approvalPermit } = {}) {
+    this.#requireAccount(accountId, 'sendApprovedDraft');
+    if (!this.#hasApprovedSend()) throw new EmailProviderError('not_supported');
+    const content = normalizeOutboundContent({ providerType: 'outlook', accountId, recipients, subject, body, threadId, replyToMessageId, providerAccountId, accountLabel });
+    if (!content.replyToMessageId || !content.providerAccountId || !content.accountLabel || computeApprovalHash(content) !== contentHash) throw new EmailProviderError('forbidden');
+    try {
+      this.#approvalAuthority.consume(approvalPermit, { providerType: 'outlook', accountId, contentHash, idempotencyKey });
+    } catch (error) {
+      if (error instanceof ApprovalPermitError) throw new EmailProviderError('forbidden');
+      throw error;
+    }
+    const profile = await this.#transport.profile();
+    if (profile?.id !== content.providerAccountId || (profile?.mail || profile?.userPrincipalName) !== content.accountLabel) throw new EmailProviderError('forbidden');
+    const { message } = await this.getMessage({ accountId, messageId: content.replyToMessageId, includeBody: false });
+    if (message.threadId !== content.threadId) throw new EmailProviderError('forbidden');
+    const assertApproval = () => {
+      try { this.#approvalAuthority.verify(approvalPermit, { providerType: 'outlook', accountId, contentHash, idempotencyKey }); }
+      catch { throw new EmailProviderError('forbidden'); }
+    };
+    const result = await this.#transport.sendApprovedDraft({ content, providerThreadId: message.providerThreadId, assertApproval });
+    return { ...result, idempotencyKey };
   }
 
   async health() {
@@ -339,7 +373,7 @@ export class OutlookEmailProvider extends EmailProvider {
         metadataSearch: true,
         fullSearch: this.#hasFullRead(),
         draft: false,
-        send: false,
+        send: this.#hasApprovedSend(),
         folders: true,
         threadSupport: true,
         attachmentMetadata: true

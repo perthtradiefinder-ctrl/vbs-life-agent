@@ -15,7 +15,7 @@ Every story must include acceptance criteria, verification commands, dependencie
 
 The fake adapter must prove normalized accounts, messages, threads, capabilities, bounded search, provider IDs and safe error categories. Each live adapter must pass the same conformance suite before that provider is activated.
 
-The current pilot activates Gmail only. Outlook, Yahoo and generic IMAP/SMTP may remain implemented behind the shared boundary but their missing live credentials do not block Gmail-first stories.
+The current pilot activates Gmail and Outlook through the shared Composio boundary. Gmail production is passed; Outlook read/intelligence is passed under COMPOSIO-05A, and its approved-reply UAT is the COMPOSIO-05B gate. Yahoo and generic IMAP/SMTP remain deferred.
 
 ## Approval contract
 
@@ -35,3 +35,11 @@ When Outlook, Yahoo or generic IMAP/SMTP is activated later:
 - Its credentials remain server-side and least-privilege.
 - Cross-provider search becomes required only after more than one provider is deliberately activated.
 - No provider may bypass the shared approval service.
+
+## COMPOSIO-05B Outlook approved reply contract
+
+- Exact discovered write schemas are recorded in `docs/outlook-write-schemas.json`; only create-draft-reply, update-new-draft and send-draft are allowlisted.
+- `npm run reply:test` retains Gmail tests and executes synthetic Outlook approved-send, exact readback/account binding, concurrent duplicates, expiry and ambiguous-failure cases.
+- `npm test` and `npm run site:build` must pass, including the existing stateless Outlook Explain regression.
+- Local and CI results do not satisfy the production iPhone gate. Controlled iPhone draft/edit/review/approval/separate send, receipt/threading, sanitized bounded Sent history/Audit trail and Gmail switch-back must pass before `COMPOSIO-05B.passes=true`.
+- The exact human UAT checklist and accepted-submission-versus-receipt distinction are in `docs/COMPOSIO_05B_OUTLOOK_REPLIES.md`.

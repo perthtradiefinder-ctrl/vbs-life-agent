@@ -1,5 +1,22 @@
 # Progress
 
+## Authoritative checkpoint — 2026-10-01 — COMPOSIO-05B implemented; iPhone UAT pending
+
+This checkpoint supersedes older current-state notes below. Historical 05A read-only acceptance evidence remains unchanged.
+
+- **Story:** COMPOSIO-05B, sole eligible story on main `ba84ce9175c6550dfcaa8d32a06f410c6f7c51c3`. It remains `passes=false`, `blocked=false`; no later story is started.
+- **Verified starting production:** existing site `vbs-life-agent`, site ID `55d73872-b541-44eb-bdb9-45176235ab7d`; deploy `6abdeeae5de263000880774d` READY at that main commit, one existing `pilot` function. CI run 294 / `36819664707` passed.
+- **Schema discovery:** exact hosted Composio schemas preserved in `docs/outlook-write-schemas.json`, without sessions, connection identities or secrets. No live write tool was executed during discovery or implementation. Added allowlist entries are exactly `OUTLOOK_CREATE_DRAFT_REPLY`, `OUTLOOK_UPDATE_EMAIL` and `OUTLOOK_SEND_DRAFT`; delete/create-message/forward/direct-reply-send are excluded.
+- **Built locally:** Outlook reuses `PilotReplyWorkflow`, `ApprovalAuthority`, existing same-origin reply handlers and review UI. Prepare/edit/review/approve do not modify mailbox state. Only separate Send can create/update/submit the new mailbox draft. Outlook history/audit are account-isolated within the existing Netlify site; no repository, site, provider app, project or tracker was created.
+- **Exact approval:** hash includes provider/account, Microsoft profile identity and label, all recipients, subject/body/thread and stateless opaque source locator. Current profile, source thread and exact mailbox draft readback are checked. Expiry is rechecked before each write; attachments and content/context mismatches block sending.
+- **Duplicate/uncertain outcomes:** production uses an atomic Netlify Blobs send claim before writes. Concurrent or repeated requests do not submit twice. Ambiguous drafts cannot be edited/reviewed into a blind retry. The claim is retained and incomplete provider drafts may remain for owner reconciliation.
+- **Accepted submission is not receipt:** Graph SEND_DRAFT returns no final message ID. UI/history record `submissionId` and say submitted to Outlook; final message/thread IDs remain null. Actual receipt and correct threading are required at the iPhone gate.
+- **Tests:** `npm test` and `npm run site:build` passed. Shared Gmail reply/approval/provider tests remain passing. New synthetic Outlook tests cover discovered schema arguments, no pre-Send writes, fresh instances, concurrent duplicate requests, binding/readback mismatches, account switching, edited/expired approval, expiry during writes, empty successful results, malformed/provider failures, ambiguous no-retry, session-gated routes and bounded sanitized history/audit. The 05A stateless Explain regression remains present and passing.
+- **Security-invariant check:** credentials/sessions/permits remain server-side; no secret values were retrieved or printed. The client uses same-origin API only and APIs are not cached. No new attachment content reads, mailbox ingestion, model send capability or direct provider write routes. Source/fixture/secret-scan/security/approval tests pass. No real mailbox data or owner screenshots are committed. Production runtime logs and a production Outlook send/receipt have not been independently observed.
+- **Production evidence for this change:** resulting commit, CI and Netlify deployment plus public asset/authentication probes are verified after publishing and reported in the session. Local/synthetic checks are not described as production approved-send verification.
+- **Remaining blocker:** required controlled production iPhone Draft → Edit → Review → explicit Approval → separate Send, single receipt/correct thread, sanitized Sent history/Audit trail and Gmail switch-back regression. The previous owner `Pass` applied to 05A read-only UAT and is not 05B send evidence. Exact steps are in `docs/COMPOSIO_05B_OUTLOOK_REPLIES.md`.
+- **Next eligible:** COMPOSIO-05B remains current until that gate genuinely passes. Afterward, LA-10-01 final release UAT becomes eligible; it is not started here.
+
 ## Authoritative checkpoint — 2026-10-01 — COMPOSIO-05A passed
 
 This checkpoint supersedes older pending Outlook UAT, Gmail OAuth blocker and provider-deferral notes below where they conflict. Historical sections are retained only as evidence of the build path.

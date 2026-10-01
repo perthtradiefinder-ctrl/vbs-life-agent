@@ -46,15 +46,15 @@ for (const marker of [
   "providerApi('/important'",
   "providerApi('/mail'",
   "providerApi('/explain?messageId='",
-  "api('/reply/prepare'",
-  "api('/reply/edit'",
-  "api('/reply/review'",
-  "api('/reply/approve'",
-  "api('/reply/send'",
+  "api(providerPath('/reply/prepare', provider)",
+  "replyApi('/reply/edit'",
+  "replyApi('/reply/review'",
+  "replyApi('/reply/approve'",
+  "replyApi('/reply/send'",
   "'Send approved reply'",
   "'Approve exact draft'",
-  "api('/reply/history?limit=10')",
-  "api('/reply/audit?limit=25')",
+  "providerApi('/reply/history?limit=10')",
+  "providerApi('/reply/audit?limit=25')",
   "window.location.assign(API_BASE + '/connect/start')",
   "window.location.assign(API_BASE + '/outlook/connect/start')",
   "activateProvider('outlook')",
@@ -72,7 +72,7 @@ for (const forbidden of [/localStorage/i,/sessionStorage/i,/document\.cookie/i,/
   if (forbidden.test(client)) throw new Error(`Pilot client contains prohibited boundary: ${forbidden}`);
 }
 
-if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v10'")) throw new Error('Service worker cache version was not advanced');
+if (!worker.includes("CACHE_NAME = 'vbs-life-agent-shell-v11'")) throw new Error('Service worker cache version was not advanced');
 if (!worker.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache pilot API responses');
 if (manifest.display !== 'standalone') throw new Error('Manifest must use standalone display');
 if (!netlify.includes('publish = "dist"')) throw new Error('Netlify must publish only the built public directory');

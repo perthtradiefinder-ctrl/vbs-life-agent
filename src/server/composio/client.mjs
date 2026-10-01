@@ -12,7 +12,10 @@ const OUTLOOK_TOOL_ALLOWLIST = Object.freeze([
   'OUTLOOK_GET_PROFILE',
   'OUTLOOK_LIST_MESSAGES',
   'OUTLOOK_GET_MESSAGE',
-  'OUTLOOK_LIST_MAIL_FOLDERS'
+  'OUTLOOK_LIST_MAIL_FOLDERS',
+  'OUTLOOK_CREATE_DRAFT_REPLY',
+  'OUTLOOK_UPDATE_EMAIL',
+  'OUTLOOK_SEND_DRAFT'
 ]);
 
 const COMPOSIO_TOOL_ALLOWLIST = Object.freeze([
@@ -95,7 +98,17 @@ export function createComposioClient({
         body: { tool_slug: toolSlug, arguments: toolArguments }
       }
     );
-    return unwrapToolData(payload);
+    const wrappers = [payload, payload?.data, payload?.data?.data, payload?.response, payload?.response?.data, payload?.data?.response, payload?.data?.response?.data, payload?.results?.[0]?.response, payload?.data?.results?.[0]?.response];
+    if (wrappers.some((value) => value?.successful === false || value?.successfull === false)) {
+      throw new ComposioGatewayError('Composio tool execution failed', { status: 502, code: 'tool_execution_failed' });
+    }
+    if (['OUTLOOK_CREATE_DRAFT_REPLY', 'OUTLOOK_UPDATE_EMAIL', 'OUTLOOK_SEND_DRAFT'].includes(toolSlug)
+      && !wrappers.some((value) => (value?.successful === true || value?.successfull === true) && value.data && typeof value.data === 'object')) {
+      throw new ComposioGatewayError('Outlook write success was not confirmed', { status: 502, code: 'write_result_unconfirmed' });
+    }
+    // Successful tool responses can contain a second data envelope.
+    const data = unwrapToolData(payload);
+    return (data?.successful === true || data?.successfull === true) && data?.data ? data.data : data;
   }
 
   return {
@@ -302,6 +315,22 @@ export function createComposioClient({
               ]
         }
       });
+    },
+
+    async createOutlookReplyDraft({ sessionId, messageId } = {}) {
+      return executeTool({ sessionId, toolSlug: 'OUTLOOK_CREATE_DRAFT_REPLY', arguments: { user_id: 'me', message_id: requireValue(messageId, 'OUTLOOK_MESSAGE_ID') } });
+    },
+
+    async updateOutlookReplyDraft({ sessionId, messageId, content } = {}) {
+      return executeTool({ sessionId, toolSlug: 'OUTLOOK_UPDATE_EMAIL', arguments: {
+        user_id: 'me', message_id: requireValue(messageId, 'OUTLOOK_DRAFT_ID'),
+        subject: content.subject, body: { contentType: 'Text', content: content.body },
+        to_recipients: content.recipients.to, cc_recipients: content.recipients.cc, bcc_recipients: content.recipients.bcc
+      } });
+    },
+
+    async sendOutlookDraft({ sessionId, messageId } = {}) {
+      return executeTool({ sessionId, toolSlug: 'OUTLOOK_SEND_DRAFT', arguments: { user_id: 'me', message_id: requireValue(messageId, 'OUTLOOK_DRAFT_ID') } });
     },
 
     async createGmailDraft({ sessionId, recipientEmail, body, threadId } = {}) {

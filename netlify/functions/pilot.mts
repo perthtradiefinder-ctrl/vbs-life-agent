@@ -47,6 +47,10 @@ function blobJsonStore(name: string) {
   const store = getStore({ name, consistency: 'strong' });
   return {
     async put(key: string, value: unknown) { await store.setJSON(key, value); },
+    async claim(key: string, value: unknown) {
+      const result = await store.setJSON(key, value, { onlyIfNew: true });
+      return result.modified === true && typeof result.etag === 'string' && result.etag.length > 0;
+    },
     async get(key: string) { return store.get(key, { type: 'json' }); },
     async delete(key: string) { await store.delete(key); return true; }
   };
@@ -401,7 +405,8 @@ export default async (request: Request) => {
     const outlookProvider = createPilotOutlookProvider({
       composioClient: configured.composioClient,
       composioSessionProvider: configured.composioSessionProvider,
-      displayLabel: 'Connected Outlook account'
+      displayLabel: 'Connected Outlook account',
+      approvalAuthority: configured.approvalAuthority
     });
     const replyWorkflow = provider
       ? new PilotReplyWorkflow({
@@ -410,6 +415,14 @@ export default async (request: Request) => {
           store: blobJsonStore('vbs-life-agent-replies')
         })
       : null;
+
+    const outlookReplyWorkflow = outlookProvider ? new PilotReplyWorkflow({
+      provider: outlookProvider,
+      providerType: 'outlook',
+      accountId: 'account_outlook_pilot',
+      approvalAuthority: configured.approvalAuthority,
+      store: blobJsonStore('vbs-life-agent-outlook-replies')
+    }) : null;
 
     return handlePilotRequest(request, {
       env,
@@ -422,7 +435,8 @@ export default async (request: Request) => {
       provider,
       outlookProvider,
       outlookProviderMode: 'composio_session',
-      replyWorkflow
+      replyWorkflow,
+      outlookReplyWorkflow
     });
   }
 

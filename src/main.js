@@ -57,8 +57,8 @@ function providerLabel() {
   return activeProvider === 'outlook' ? 'Outlook' : 'Gmail';
 }
 
-function providerPath(path) {
-  return activeProvider === 'outlook' ? '/outlook' + path : path;
+function providerPath(path, provider = activeProvider) {
+  return provider === 'outlook' ? '/outlook' + path : path;
 }
 
 function providerApi(path, options = {}) {
@@ -182,11 +182,15 @@ function replyRecipientLabel(draft) {
 }
 
 function renderReplyDraft(draft, approval = null) {
+  if ((draft.providerType || 'gmail') !== activeProvider) return;
   const existing = mailDetail.querySelector('.reply-review');
   if (existing) existing.remove();
 
   const card = document.createElement('section');
   card.className = 'reply-review';
+  card.dataset.provider = draft.providerType || 'gmail';
+  card.dataset.subject = draft.subject || '';
+  card.dataset.accountLabel = draft.accountLabel || draft.accountId || 'account_gmail_pilot';
   card.dataset.draftId = draft.id;
   card.dataset.contentHash = draft.contentHash;
   const primaryRecipient = draft?.recipients?.to?.[0] || {};
@@ -196,14 +200,17 @@ function renderReplyDraft(draft, approval = null) {
 
   const kicker = document.createElement('p');
   kicker.className = 'card-kicker';
-  kicker.textContent = draft.state === 'SENT' ? 'Reply sent' : 'Reply review';
+  kicker.textContent = draft.state === 'SENT' ? (approval?.providerResult?.submissionId ? 'Reply submitted' : 'Reply sent') : 'Reply review';
 
   const title = document.createElement('h3');
-  title.textContent = draft.state === 'SENT' ? 'Sent through approved Gmail workflow' : 'Review the exact reply before approval';
+  title.textContent = draft.state === 'SENT' ? (approval?.providerResult?.submissionId ? 'Outlook accepted the approved reply' : 'Sent through approved Gmail workflow') : 'Review the exact reply before approval';
 
   const to = document.createElement('p');
   to.className = 'reply-review__recipient';
   to.textContent = 'To: ' + replyRecipientLabel(draft);
+
+  const context = document.createElement('p');
+  context.textContent = `${draft.providerType || 'gmail'} · ${card.dataset.accountLabel} · Subject: ${draft.subject || '(reply in original thread)'}`;
 
   const body = document.createElement('textarea');
   body.className = 'reply-review__body';
@@ -220,7 +227,7 @@ function renderReplyDraft(draft, approval = null) {
     : draft.state === 'APPROVED'
       ? 'Exact draft approved. Sending still requires the final Send button.'
       : draft.state === 'SENT'
-        ? 'Reply sent. This approval cannot be reused.'
+        ? (approval?.providerResult?.submissionId ? 'Submitted to Outlook. Confirm receipt in Sent Items; this approval cannot be reused.' : 'Reply sent. This approval cannot be reused.')
         : 'This draft exists only in Life Agent until explicit approval.';
 
   const actions = document.createElement('div');
@@ -271,17 +278,17 @@ function renderReplyDraft(draft, approval = null) {
     actions.append(edit, send);
   }
 
-  card.append(kicker, title, to, body, status, actions);
+  card.append(kicker, title, to, context, body, status, actions);
   mailDetail.append(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function prepareReply(messageId) {
-  const result = await api('/reply/prepare', {
+async function prepareReply(messageId, provider = activeProvider) {
+  const result = await api(providerPath('/reply/prepare', provider), {
     method: 'POST',
     body: JSON.stringify({ messageId })
   });
-  renderReplyDraft(result.draft);
+  if (provider === activeProvider) renderReplyDraft(result.draft);
 }
 
 async function loadStatus() {
@@ -393,6 +400,7 @@ function renderEvidenceItem(evidence, index) {
 }
 
 async function showExplanation(messageId) {
+  const provider = activeProvider;
   mailDetail.hidden = false;
   mailDetail.replaceChildren();
   const loading = document.createElement('p');
@@ -401,6 +409,7 @@ async function showExplanation(messageId) {
   mailDetail.append(loading);
   try {
     const result = await providerApi('/explain?messageId=' + encodeURIComponent(messageId));
+    if (provider !== activeProvider) return;
     mailDetail.replaceChildren();
 
     const heading = document.createElement('div');
@@ -442,12 +451,13 @@ async function showExplanation(messageId) {
     ].filter(Boolean).join(' · ');
 
     mailDetail.append(heading, summary, facts, evidence);
-    if (activeProvider === 'gmail') {
+    {
       const reply = document.createElement('button');
       reply.type = 'button';
       reply.className = 'primary-button mail-detail__reply';
       reply.textContent = 'Draft reply';
       reply.dataset.replyMessageId = messageId;
+      reply.dataset.provider = provider;
       mailDetail.append(reply);
     }
     mailDetail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -534,7 +544,7 @@ function renderSentHistoryItem(item) {
   const heading = document.createElement('div');
   heading.className = 'activity-record__heading';
   const title = document.createElement('strong');
-  title.textContent = 'Sent';
+  title.textContent = item.submissionId ? 'Submitted to Outlook' : 'Sent';
   const date = document.createElement('span');
   date.textContent = formatAuditTime(item.sentAt);
   heading.append(title, date);
@@ -544,6 +554,7 @@ function renderSentHistoryItem(item) {
   appendActivityField(body, 'Content hash', item.contentHash);
   appendActivityField(body, 'Message ID', item.providerMessageId);
   appendActivityField(body, 'Thread ID', item.providerThreadId);
+  appendActivityField(body, 'Draft submission ID', item.submissionId);
   appendActivityField(body, 'Approval ID', item.approvalId);
 
   card.append(heading, body);
@@ -568,6 +579,7 @@ function renderAuditItem(item) {
   appendActivityField(body, 'Content hash', item.contentHash);
   appendActivityField(body, 'Message ID', item.providerMessageId);
   appendActivityField(body, 'Thread ID', item.providerThreadId);
+  appendActivityField(body, 'Draft submission ID', item.submissionId);
   appendActivityField(body, 'Error', item.errorCode);
 
   card.append(heading, body);
@@ -576,14 +588,17 @@ function renderAuditItem(item) {
 
 async function loadReplyActivity() {
   if (!sentHistoryList || !auditList) return;
-  for (const section of mailActivitySections) section.hidden = activeProvider !== 'gmail';
-  if (activeProvider !== 'gmail') return;
+  const provider = activeProvider;
+  for (const section of mailActivitySections) section.hidden = false;
+  sentHistoryList.replaceChildren();
+  auditList.replaceChildren();
   try {
     const [history, audit] = await Promise.all([
-      api('/reply/history?limit=10'),
-      api('/reply/audit?limit=25')
+      providerApi('/reply/history?limit=10'),
+      providerApi('/reply/audit?limit=25')
     ]);
 
+    if (provider !== activeProvider) return;
     sentHistoryList.replaceChildren();
     const sentItems = Array.isArray(history.items) ? history.items : [];
     sentHistoryEmpty.hidden = sentItems.length > 0;
@@ -744,7 +759,7 @@ mailDetail.addEventListener('click', async (event) => {
   if (draftReply) {
     draftReply.disabled = true;
     try {
-      await prepareReply(draftReply.dataset.replyMessageId);
+      await prepareReply(draftReply.dataset.replyMessageId, draftReply.dataset.provider);
     } catch (error) {
       const message = document.createElement('p');
       message.className = 'status-line';
@@ -785,10 +800,11 @@ mailDetail.addEventListener('click', async (event) => {
     return;
   }
 
+  const replyApi = (path, options) => api(providerPath(path, card.dataset.provider), options);
   action.disabled = true;
   try {
     if (action.dataset.replyAction === 'save') {
-      const result = await api('/reply/edit', {
+      const result = await replyApi('/reply/edit', {
         method: 'POST',
         body: JSON.stringify({ draftId: card.dataset.draftId, body: textarea.value })
       });
@@ -800,14 +816,14 @@ mailDetail.addEventListener('click', async (event) => {
       let draftId = card.dataset.draftId;
       let draft = null;
       if (textarea.value !== textarea.dataset.savedBody) {
-        const edited = await api('/reply/edit', {
+        const edited = await replyApi('/reply/edit', {
           method: 'POST',
           body: JSON.stringify({ draftId, body: textarea.value })
         });
         draft = edited.draft;
         draftId = draft.id;
       }
-      const result = await api('/reply/review', {
+      const result = await replyApi('/reply/review', {
         method: 'POST',
         body: JSON.stringify({ draftId })
       });
@@ -816,7 +832,7 @@ mailDetail.addEventListener('click', async (event) => {
     }
 
     if (action.dataset.replyAction === 'approve') {
-      const result = await api('/reply/approve', {
+      const result = await replyApi('/reply/approve', {
         method: 'POST',
         body: JSON.stringify({
           approvalId: card.dataset.approvalId,
@@ -830,12 +846,16 @@ mailDetail.addEventListener('click', async (event) => {
     if (action.dataset.replyAction === 'send') {
       const confirmed = window.confirm('Send this exact approved reply now? This action is immediate.');
       if (!confirmed) return;
-      const result = await api('/reply/send', {
+      const result = await replyApi('/reply/send', {
         method: 'POST',
         body: JSON.stringify({ approvalId: card.dataset.approvalId })
       });
       const sentDraft = {
         id: card.dataset.draftId,
+        providerType: card.dataset.provider,
+        accountLabel: card.dataset.accountLabel,
+        accountId: card.dataset.provider === 'outlook' ? 'account_outlook_pilot' : 'account_gmail_pilot',
+        subject: card.dataset.subject,
         recipients: {
           to: [{
             name: card.dataset.recipientName || '',

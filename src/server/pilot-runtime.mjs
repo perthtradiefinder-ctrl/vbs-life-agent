@@ -112,6 +112,7 @@ export function createPilotOutlookProvider({
   composioSessionId = null,
   composioSessionProvider = null,
   displayLabel = 'Connected Outlook account',
+  approvalAuthority = null,
   providerAccountId = 'me'
 } = {}) {
   if (!composioClient || (!composioSessionId && !composioSessionProvider)) return null;
@@ -119,6 +120,7 @@ export function createPilotOutlookProvider({
     accountId: OUTLOOK_ACCOUNT_ID,
     displayLabel,
     providerAccountId,
+    approvalAuthority,
     scopes: [GRAPH_MAIL_READ_SCOPE],
     transport: new ComposioOutlookTransport({
       client: composioClient,
@@ -169,15 +171,18 @@ export async function handlePilotRequest(request, {
   oauth = null,
   connectionFlow = null,
   replyWorkflow = null,
+  outlookReplyWorkflow = null,
   outlookProvider = null,
   outlookConnectionFlow = null,
   outlookProviderMode = 'composio_session',
   outlookAccountId = OUTLOOK_ACCOUNT_ID
 } = {}) {
   let route = '';
+  let errorProvider = 'gmail';
   try {
     const url = new URL(request.url);
     route = url.pathname.replace(/^\/api\/pilot\/?/, '');
+    if (route.startsWith('outlook/')) errorProvider = 'outlook';
 
     if (route === 'outlook/connect/start' && request.method === 'GET') {
       if (!outlookConnectionFlow || typeof outlookConnectionFlow.start !== 'function') return json({ error: 'outlook_connection_unavailable' }, 503);
@@ -295,7 +300,12 @@ export async function handlePilotRequest(request, {
       return json(await intelligence.explainMessage({ accountId: outlookAccountId, messageId }));
     }
 
-    const provider = injectedProvider || (typeof getProvider === 'function'
+    const isOutlookReply = route.startsWith('outlook/reply/');
+    if (isOutlookReply) {
+      route = route.slice('outlook/'.length);
+      replyWorkflow = outlookReplyWorkflow;
+    }
+    const provider = isOutlookReply ? outlookProvider : injectedProvider || (typeof getProvider === 'function'
       ? await getProvider({ env, fetchImpl, session })
       : createPilotProvider({ env, fetchImpl }));
 
@@ -437,6 +447,6 @@ export async function handlePilotRequest(request, {
 
     return json({ error: 'not_found' }, 404);
   } catch (error) {
-    return safeError(error, route.startsWith('outlook/') ? 'outlook' : 'gmail');
+    return safeError(error, errorProvider);
   }
 }

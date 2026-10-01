@@ -27,7 +27,10 @@ export function normalizeOutboundContent({
   recipients,
   subject,
   body,
-  threadId = null
+  threadId = null,
+  replyToMessageId,
+  providerAccountId,
+  accountLabel
 } = {}) {
   const normalizedRecipients = normalizeRecipients({
     to: (recipients?.to || []).map(normalizeRecipient),
@@ -45,6 +48,9 @@ export function normalizeOutboundContent({
     body: text(body, 'Body', 100_000, { allowEmpty: true }),
     threadId: threadId === null || threadId === undefined ? null : text(threadId, 'Thread ID', 160)
   };
+  if (replyToMessageId !== undefined) normalized.replyToMessageId = text(replyToMessageId, 'Reply message ID', 240);
+  if (providerAccountId !== undefined) normalized.providerAccountId = text(providerAccountId, 'Provider account ID', 240);
+  if (accountLabel !== undefined) normalized.accountLabel = text(accountLabel, 'Account label', 320);
   return Object.freeze(normalized);
 }
 
@@ -57,14 +63,18 @@ function canonicalRecipients(recipients) {
 
 export function computeApprovalHash(content) {
   const normalized = normalizeOutboundContent(content);
-  const canonical = JSON.stringify([
+  const fields = [
     ['providerType', normalized.providerType],
     ['accountId', normalized.accountId],
     ['recipients', canonicalRecipients(normalized.recipients)],
     ['subject', normalized.subject],
     ['body', normalized.body],
     ['threadId', normalized.threadId]
-  ]);
+  ];
+  if (normalized.replyToMessageId !== undefined) fields.push(['replyToMessageId', normalized.replyToMessageId]);
+  if (normalized.providerAccountId !== undefined) fields.push(['providerAccountId', normalized.providerAccountId]);
+  if (normalized.accountLabel !== undefined) fields.push(['accountLabel', normalized.accountLabel]);
+  const canonical = JSON.stringify(fields);
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 

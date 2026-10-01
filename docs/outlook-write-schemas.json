@@ -1,0 +1,946 @@
+{
+  "story": "COMPOSIO-05B",
+  "discoveredAt": "2026-10-01",
+  "source": "Composio hosted get_tool_schemas (schema discovery only; no live writes)",
+  "tools": {
+    "OUTLOOK_CREATE_DRAFT_REPLY": {
+      "toolkit": "OUTLOOK",
+      "tool_slug": "OUTLOOK_CREATE_DRAFT_REPLY",
+      "description": "Creates a draft reply in the specified user's Outlook mailbox to an existing message (identified by a valid `message_id`), optionally including a `comment` and CC/BCC recipients.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "comment": {
+            "type": "string",
+            "examples": [
+              "Thank you for your email. I'll review and respond shortly."
+            ],
+            "description": "Plain text comment to include in the body of the reply draft."
+          },
+          "user_id": {
+            "type": "string",
+            "default": "me",
+            "examples": [
+              "me",
+              "john.doe@example.com"
+            ],
+            "description": "User's mailbox identifier (email or 'me') for the original message and new draft location."
+          },
+          "cc_emails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "examples": [
+              [
+                "jane.doe@example.com",
+                "other@example.com"
+              ]
+            ],
+            "description": "List of email addresses to add as CC recipients to the draft reply."
+          },
+          "bcc_emails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "examples": [
+              [
+                "manager@example.com",
+                "supervisor@example.com"
+              ]
+            ],
+            "description": "List of email addresses to add as BCC recipients to the draft reply."
+          },
+          "message_id": {
+            "type": "string",
+            "examples": [
+              "AAMkAGI2TAAA="
+            ],
+            "description": "Required. Unique ID of the message to reply to. Obtain this from actions like 'List Messages', 'Get Message', or 'Search Messages'."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "$defs": {
+          "ItemBody": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "contentType": {
+                "type": "string"
+              }
+            }
+          },
+          "Recipient": {
+            "type": "object",
+            "properties": {
+              "emailAddress": {
+                "$ref": "#/$defs/EmailAddress"
+              }
+            }
+          },
+          "EmailAddress": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            }
+          },
+          "FollowupFlag": {
+            "type": "object",
+            "properties": {
+              "flagStatus": {
+                "type": "string"
+              },
+              "dueDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              },
+              "startDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              },
+              "completedDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              }
+            }
+          },
+          "DateTimeTimeZone": {
+            "type": "object",
+            "properties": {
+              "dateTime": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              }
+            }
+          },
+          "InternetMessageHeader": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          "CreateDraftReplyResponse": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/$defs/ItemBody"
+              },
+              "flag": {
+                "$ref": "#/$defs/FollowupFlag"
+              },
+              "from": {
+                "$ref": "#/$defs/Recipient"
+              },
+              "isRead": {
+                "type": "boolean"
+              },
+              "sender": {
+                "$ref": "#/$defs/Recipient"
+              },
+              "isDraft": {
+                "type": "boolean"
+              },
+              "replyTo": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "subject": {
+                "type": "string"
+              },
+              "webLink": {
+                "type": "string"
+              },
+              "changeKey": {
+                "type": "string"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "importance": {
+                "type": "string"
+              },
+              "uniqueBody": {
+                "$ref": "#/$defs/ItemBody"
+              },
+              "@odata.etag": {
+                "type": "string"
+              },
+              "bodyPreview": {
+                "type": "string"
+              },
+              "ccRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "sentDateTime": {
+                "type": "string"
+              },
+              "toRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "bccRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "@odata.context": {
+                "type": "string"
+              },
+              "conversationId": {
+                "type": "string"
+              },
+              "hasAttachments": {
+                "type": "boolean"
+              },
+              "parentFolderId": {
+                "type": "string"
+              },
+              "createdDateTime": {
+                "type": "string"
+              },
+              "receivedDateTime": {
+                "type": "string"
+              },
+              "conversationIndex": {
+                "type": "string"
+              },
+              "internetMessageId": {
+                "type": "string"
+              },
+              "lastModifiedDateTime": {
+                "type": "string"
+              },
+              "internetMessageHeaders": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/InternetMessageHeader"
+                }
+              },
+              "isReadReceiptRequested": {
+                "type": "boolean"
+              },
+              "inferenceClassification": {
+                "type": "string"
+              },
+              "isDeliveryReceiptRequested": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "data",
+          "successful"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/CreateDraftReplyResponse"
+          },
+          "error": {
+            "type": "string"
+          },
+          "successful": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "OUTLOOK_SEND_DRAFT": {
+      "toolkit": "OUTLOOK",
+      "tool_slug": "OUTLOOK_SEND_DRAFT",
+      "description": "Tool to send an existing draft message. Use after creating a draft when you want to deliver it to recipients immediately. Example: Send a draft message with ID 'AAMkAG…'.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "default": "me",
+            "examples": [
+              "me",
+              "user@example.com"
+            ],
+            "description": "The user's email address or 'me' to represent the authenticated user."
+          },
+          "message_id": {
+            "type": "string",
+            "examples": [
+              "AAMkAGVi..."
+            ],
+            "description": "The unique identifier of the draft message to send."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "$defs": {
+          "SendDraftResponse": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": [
+          "data",
+          "successful"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/SendDraftResponse"
+          },
+          "error": {
+            "type": "string"
+          },
+          "successful": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "OUTLOOK_UPDATE_EMAIL": {
+      "toolkit": "OUTLOOK",
+      "tool_slug": "OUTLOOK_UPDATE_EMAIL",
+      "description": "Updates specified properties of an existing email message; `message_id` must identify a valid message within the specified `user_id`'s mailbox.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "From": {
+            "type": "object",
+            "required": [
+              "emailAddress"
+            ],
+            "properties": {
+              "emailAddress": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "default": "",
+                    "examples": [
+                      "Katherine Hughes",
+                      "Support Team"
+                    ],
+                    "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                  },
+                  "address": {
+                    "type": "string",
+                    "examples": [
+                      "kat.hughes@example.com",
+                      "support@company.org"
+                    ],
+                    "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                  }
+                },
+                "description": "Email address details for the recipient.",
+                "additionalProperties": false
+              }
+            },
+            "description": "Recipient with email address for input requests.",
+            "additionalProperties": false
+          },
+          "body": {
+            "type": "object",
+            "required": [
+              "contentType",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "type": "string",
+                "examples": [
+                  "<p>This is the <b>updated</b> email body.</p>",
+                  "This is a plain text update."
+                ],
+                "description": "The actual email body content, formatted according to the `contentType`. For example, if contentType is 'HTML', this would be HTML markup."
+              },
+              "contentType": {
+                "type": "string",
+                "examples": [
+                  "Text",
+                  "HTML"
+                ],
+                "description": "Specifies the format of the email body content. Must be either 'Text' (for plain text) or 'HTML' (for HTML markup)."
+              }
+            },
+            "description": "New body content (Text or HTML). If omitted, the existing message body remains unchanged. Must be a dict with both `contentType` ('Text' or 'HTML') and `content` keys set together; omitting `contentType` defaults to plain text and will not render HTML markup.",
+            "additionalProperties": false
+          },
+          "flag": {
+            "type": "object",
+            "required": [
+              "flagStatus"
+            ],
+            "properties": {
+              "flagStatus": {
+                "type": "string",
+                "examples": [
+                  "notFlagged",
+                  "flagged",
+                  "complete"
+                ],
+                "description": "Flag status for the message. Possible values: 'notFlagged', 'flagged', 'complete'. When 'notFlagged', any date/time fields (startDateTime, dueDateTime, completedDateTime) are ignored."
+              },
+              "dueDateTime": {
+                "type": "object",
+                "required": [
+                  "dateTime",
+                  "timeZone"
+                ],
+                "properties": {
+                  "dateTime": {
+                    "type": "string",
+                    "description": "A single point of time in a combined date and time representation ({date}T{time}; for example, 2017-08-29T04:00:00.0000000)."
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "Represents a time zone, for example, 'Pacific Standard Time' or 'UTC'."
+                  }
+                },
+                "description": "Represents a date and time with timezone information for input.",
+                "additionalProperties": false
+              },
+              "startDateTime": {
+                "type": "object",
+                "required": [
+                  "dateTime",
+                  "timeZone"
+                ],
+                "properties": {
+                  "dateTime": {
+                    "type": "string",
+                    "description": "A single point of time in a combined date and time representation ({date}T{time}; for example, 2017-08-29T04:00:00.0000000)."
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "Represents a time zone, for example, 'Pacific Standard Time' or 'UTC'."
+                  }
+                },
+                "description": "Represents a date and time with timezone information for input.",
+                "additionalProperties": false
+              },
+              "completedDateTime": {
+                "type": "object",
+                "required": [
+                  "dateTime",
+                  "timeZone"
+                ],
+                "properties": {
+                  "dateTime": {
+                    "type": "string",
+                    "description": "A single point of time in a combined date and time representation ({date}T{time}; for example, 2017-08-29T04:00:00.0000000)."
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "Represents a time zone, for example, 'Pacific Standard Time' or 'UTC'."
+                  }
+                },
+                "description": "Represents a date and time with timezone information for input.",
+                "additionalProperties": false
+              }
+            },
+            "description": "Represents the flag value for a message (input).",
+            "additionalProperties": false
+          },
+          "sender": {
+            "type": "object",
+            "required": [
+              "emailAddress"
+            ],
+            "properties": {
+              "emailAddress": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "default": "",
+                    "examples": [
+                      "Katherine Hughes",
+                      "Support Team"
+                    ],
+                    "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                  },
+                  "address": {
+                    "type": "string",
+                    "examples": [
+                      "kat.hughes@example.com",
+                      "support@company.org"
+                    ],
+                    "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                  }
+                },
+                "description": "Email address details for the recipient.",
+                "additionalProperties": false
+              }
+            },
+            "description": "Recipient with email address for input requests.",
+            "additionalProperties": false
+          },
+          "is_read": {
+            "type": "boolean",
+            "examples": [
+              true,
+              false
+            ],
+            "description": "Mark message as read (True) or unread (False). If omitted, read status remains unchanged."
+          },
+          "subject": {
+            "type": "string",
+            "examples": [
+              "Updated Subject",
+              "Re: Important Update"
+            ],
+            "description": "New subject line. If omitted, the existing subject remains unchanged. Provide empty string to clear the subject."
+          },
+          "user_id": {
+            "type": "string",
+            "default": "me",
+            "examples": [
+              "me",
+              "specific.user@example.com"
+            ],
+            "description": "The UPN (User Principal Name) of the user whose mailbox contains the message, or 'me' for the currently authenticated user. This determines whose message is updated."
+          },
+          "reply_to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "emailAddress"
+              ],
+              "properties": {
+                "emailAddress": {
+                  "type": "object",
+                  "required": [
+                    "address"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "default": "",
+                      "examples": [
+                        "Katherine Hughes",
+                        "Support Team"
+                      ],
+                      "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                    },
+                    "address": {
+                      "type": "string",
+                      "examples": [
+                        "kat.hughes@example.com",
+                        "support@company.org"
+                      ],
+                      "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                    }
+                  },
+                  "description": "Email address details for the recipient.",
+                  "additionalProperties": false
+                }
+              },
+              "description": "Recipient with email address for input requests."
+            },
+            "description": "Email addresses to use when replying. Updatable only if isDraft = true."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "Follow Up",
+                "Customer"
+              ],
+              [
+                "Important",
+                "Project"
+              ]
+            ],
+            "description": "Categories associated with the message. Provides a list of category labels (e.g., 'Follow Up', 'Customer')."
+          },
+          "importance": {
+            "type": "string",
+            "examples": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "description": "New importance level ('low', 'normal', 'high'). If omitted, the existing importance level remains unchanged."
+          },
+          "message_id": {
+            "type": "string",
+            "examples": [
+              "AAMkAGI2TAAA="
+            ],
+            "description": "The unique identifier of the email message to be updated. This ID is typically obtained from listing messages or creating/sending a message. URL-encoded IDs are automatically decoded before use."
+          },
+          "cc_recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "default": "",
+                  "examples": [
+                    "Katherine Hughes",
+                    "Support Team"
+                  ],
+                  "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                },
+                "address": {
+                  "type": "string",
+                  "examples": [
+                    "kat.hughes@example.com",
+                    "support@company.org"
+                  ],
+                  "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                }
+              }
+            },
+            "description": "List of CC recipients; replaces all existing CCs. Omitting this field preserves existing CC recipients. Provide an empty list to clear all CC recipients."
+          },
+          "to_recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "default": "",
+                  "examples": [
+                    "Katherine Hughes",
+                    "Support Team"
+                  ],
+                  "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                },
+                "address": {
+                  "type": "string",
+                  "examples": [
+                    "kat.hughes@example.com",
+                    "support@company.org"
+                  ],
+                  "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                }
+              }
+            },
+            "description": "List of TO recipients; replaces all existing TOs. Omitting this field preserves existing TO recipients. Provide an empty list to clear all TO recipients."
+          },
+          "bcc_recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "default": "",
+                  "examples": [
+                    "Katherine Hughes",
+                    "Support Team"
+                  ],
+                  "description": "Optional display name for the recipient (e.g., 'Katherine Hughes')."
+                },
+                "address": {
+                  "type": "string",
+                  "examples": [
+                    "kat.hughes@example.com",
+                    "support@company.org"
+                  ],
+                  "description": "The SMTP email address of the recipient. For example, 'kat.hughes@example.com'."
+                }
+              }
+            },
+            "description": "List of BCC recipients; replaces all existing BCCs. Omitting this field preserves existing BCC recipients. Provide an empty list to clear all BCC recipients."
+          },
+          "internet_message_id": {
+            "type": "string",
+            "description": "The message ID in the format specified by RFC2822. Updatable only if isDraft = true."
+          },
+          "inference_classification": {
+            "type": "string",
+            "examples": [
+              "focused",
+              "other"
+            ],
+            "description": "Classification of the message for the user based on inferred relevance or importance. Possible values: 'focused' or 'other'."
+          },
+          "is_read_receipt_requested": {
+            "type": "boolean",
+            "examples": [
+              true,
+              false
+            ],
+            "description": "Indicates whether a read receipt is requested for the message."
+          },
+          "is_delivery_receipt_requested": {
+            "type": "boolean",
+            "examples": [
+              true,
+              false
+            ],
+            "description": "Indicates whether a delivery receipt is requested for the message."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "$defs": {
+          "ItemBody": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "contentType": {
+                "type": "string"
+              }
+            }
+          },
+          "Recipient": {
+            "type": "object",
+            "properties": {
+              "emailAddress": {
+                "$ref": "#/$defs/EmailAddressDetail"
+              }
+            }
+          },
+          "FollowupFlag": {
+            "type": "object",
+            "properties": {
+              "flagStatus": {
+                "type": "string"
+              },
+              "dueDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              },
+              "startDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              },
+              "completedDateTime": {
+                "$ref": "#/$defs/DateTimeTimeZone"
+              }
+            }
+          },
+          "DateTimeTimeZone": {
+            "type": "object",
+            "properties": {
+              "dateTime": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              }
+            }
+          },
+          "EmailAddressDetail": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            }
+          },
+          "UpdateEmailResponse": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/$defs/ItemBody"
+              },
+              "flag": {
+                "$ref": "#/$defs/FollowupFlag"
+              },
+              "from": {
+                "$ref": "#/$defs/Recipient"
+              },
+              "isRead": {
+                "type": "boolean"
+              },
+              "sender": {
+                "$ref": "#/$defs/Recipient"
+              },
+              "isDraft": {
+                "type": "boolean"
+              },
+              "replyTo": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "subject": {
+                "type": "string"
+              },
+              "webLink": {
+                "type": "string"
+              },
+              "changeKey": {
+                "type": "string"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "importance": {
+                "type": "string"
+              },
+              "uniqueBody": {
+                "$ref": "#/$defs/ItemBody"
+              },
+              "bodyPreview": {
+                "type": "string"
+              },
+              "ccRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "sentDateTime": {
+                "type": "string"
+              },
+              "toRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "bccRecipients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Recipient"
+                }
+              },
+              "conversationId": {
+                "type": "string"
+              },
+              "hasAttachments": {
+                "type": "boolean"
+              },
+              "parentFolderId": {
+                "type": "string"
+              },
+              "createdDateTime": {
+                "type": "string"
+              },
+              "receivedDateTime": {
+                "type": "string"
+              },
+              "conversationIndex": {
+                "type": "string"
+              },
+              "internetMessageId": {
+                "type": "string"
+              },
+              "lastModifiedDateTime": {
+                "type": "string"
+              },
+              "internetMessageHeaders": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/InternetMessageHeader"
+                }
+              },
+              "isReadReceiptRequested": {
+                "type": "boolean"
+              },
+              "inferenceClassification": {
+                "type": "string"
+              },
+              "isDeliveryReceiptRequested": {
+                "type": "boolean"
+              }
+            }
+          },
+          "InternetMessageHeader": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "data",
+          "successful"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/UpdateEmailResponse"
+          },
+          "error": {
+            "type": "string"
+          },
+          "successful": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

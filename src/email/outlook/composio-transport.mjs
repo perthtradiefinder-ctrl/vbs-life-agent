@@ -154,6 +154,33 @@ export class ComposioOutlookTransport {
     }
   }
 
+  async sendApprovedDraft({ content, providerThreadId, assertApproval } = {}) {
+    try {
+      if (typeof assertApproval !== 'function') throw new EmailProviderError('forbidden');
+      const sessionId = await this.#session();
+      assertApproval();
+      const created = await this.#client.createOutlookReplyDraft({ sessionId, messageId: content.replyToMessageId });
+      if (typeof created?.id !== 'string' || !created.id || created.id === content.replyToMessageId || created.isDraft !== true || created.conversationId !== providerThreadId) throw new EmailProviderError('forbidden');
+      const messageId = created.id;
+      assertApproval();
+      await this.#client.updateOutlookReplyDraft({ sessionId, messageId, content });
+      const actual = await this.#client.fetchOutlookMessage({ sessionId, messageId, includeBody: true });
+      const people = (items) => (Array.isArray(items) ? items : []).map((item) => ({ name: item.emailAddress?.name || '', address: item.emailAddress?.address || '' }));
+      const actualRecipients = { to: people(actual?.toRecipients), cc: people(actual?.ccRecipients), bcc: people(actual?.bccRecipients) };
+      if (actual?.id !== messageId || actual.isDraft !== true || actual.conversationId !== providerThreadId
+        || actual.subject !== content.subject || String(actual.body?.contentType).toLowerCase() !== 'text'
+        || actual.body?.content !== content.body || actual.hasAttachments !== false
+        || !['toRecipients', 'ccRecipients', 'bccRecipients'].every((key) => Array.isArray(actual[key]))
+        || JSON.stringify(actualRecipients) !== JSON.stringify(content.recipients)) throw new EmailProviderError('forbidden');
+      assertApproval();
+      await this.#client.sendOutlookDraft({ sessionId, messageId });
+      // Graph accepts a draft submission without returning the final Sent Items ID.
+      return { providerMessageId: null, providerThreadId: null, submissionId: messageId };
+    } catch (error) {
+      throw providerError(error);
+    }
+  }
+
   async request({ path, query = {}, traceRef = null } = {}) {
     let sessionId;
     try {

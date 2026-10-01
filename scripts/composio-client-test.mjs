@@ -104,9 +104,12 @@ assert.deepEqual(createBody.tools.outlook.enable, [
   'OUTLOOK_GET_PROFILE',
   'OUTLOOK_LIST_MESSAGES',
   'OUTLOOK_GET_MESSAGE',
-  'OUTLOOK_LIST_MAIL_FOLDERS'
+  'OUTLOOK_LIST_MAIL_FOLDERS',
+  'OUTLOOK_CREATE_DRAFT_REPLY',
+  'OUTLOOK_UPDATE_EMAIL',
+  'OUTLOOK_SEND_DRAFT'
 ]);
-assert.equal(createBody.tools.outlook.enable.some((tool) => /SEND|UPDATE|DELETE|CREATE/i.test(tool)), false);
+assert.deepEqual(createBody.tools.outlook.enable.filter((tool) => /SEND|UPDATE|DELETE|CREATE/i.test(tool)), ['OUTLOOK_CREATE_DRAFT_REPLY', 'OUTLOOK_UPDATE_EMAIL', 'OUTLOOK_SEND_DRAFT']);
 assert.equal(Object.hasOwn(createBody.tools.outlook, 'enabled'), false);
 assert.equal(createBody.manage_connections.enable, true);
 assert.equal(Object.hasOwn(createBody.manage_connections, 'enabled'), false);
@@ -161,4 +164,4 @@ await assert.rejects(
   /bounded range/
 );
 
-console.log('Composio client contract passed: Gmail retains approved draft/send tools while Outlook is restricted to bounded read-only profile/list/get/folder tools.');
+console.log('Composio client contract passed: Gmail retains approved draft/send tools while Outlook is restricted to bounded reads and the three approved-reply tools.');

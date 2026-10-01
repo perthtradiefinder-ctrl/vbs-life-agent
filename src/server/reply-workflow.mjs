@@ -57,6 +57,9 @@ function generateReplyBody(message, analysis) {
 function publicDraft(record) {
   return clone({
     id: record.id,
+    providerType: record.content.providerType,
+    accountId: record.content.accountId,
+    ...(record.content.accountLabel ? { accountLabel: record.content.accountLabel } : {}),
     sourceMessageId: record.sourceMessageId,
     recipients: record.content.recipients,
     subject: record.content.subject,
@@ -83,7 +86,8 @@ function publicApproval(record) {
     providerResult: record.providerResult
       ? {
           providerMessageId: record.providerResult.providerMessageId || null,
-          providerThreadId: record.providerResult.providerThreadId || null
+          providerThreadId: record.providerResult.providerThreadId || null,
+          ...(record.providerResult.submissionId ? { submissionId: record.providerResult.submissionId } : {})
         }
       : null
   });
@@ -105,7 +109,8 @@ function publicAuditEvent(record) {
     approvedAt: record.approvedAt || null,
     providerMessageId: record.providerMessageId || null,
     providerThreadId: record.providerThreadId || null,
-    errorCode: record.errorCode || null
+    errorCode: record.errorCode || null,
+    ...(record.submissionId ? { submissionId: record.submissionId } : {})
   });
 }
 
@@ -122,7 +127,8 @@ function publicSentHistory(record) {
     contentHash: record.contentHash || null,
     providerMessageId: record.providerMessageId || null,
     providerThreadId: record.providerThreadId || null,
-    result: 'SENT'
+    result: 'SENT',
+    ...(record.submissionId ? { submissionId: record.submissionId } : {})
   });
 }
 
@@ -132,8 +138,9 @@ export class PilotReplyWorkflow {
   #store;
   #accountId;
   #clock;
+  #providerType;
 
-  constructor({ provider, approvalAuthority, store, accountId = 'account_gmail_pilot', clock = () => Date.now() } = {}) {
+  constructor({ provider, approvalAuthority, store, providerType = 'gmail', accountId = 'account_gmail_pilot', clock = () => Date.now() } = {}) {
     this.#provider = assertEmailProvider(provider);
     if (!approvalAuthority || typeof approvalAuthority.issue !== 'function') throw new TypeError('Approval authority is required');
     if (!store || typeof store.put !== 'function' || typeof store.get !== 'function') throw new TypeError('Reply workflow store is required');
@@ -141,6 +148,7 @@ export class PilotReplyWorkflow {
     this.#store = store;
     this.#accountId = accountId;
     this.#clock = clock;
+    this.#providerType = providerType;
   }
 
   #draftKey(draftId) { return `draft:${draftId}`; }
@@ -161,6 +169,7 @@ export class PilotReplyWorkflow {
     approval = null,
     providerMessageId = null,
     providerThreadId = null,
+    submissionId = null,
     errorCode = null
   } = {}) {
     const actor = required(actorId, 'actor_id', 160);
@@ -180,6 +189,7 @@ export class PilotReplyWorkflow {
       approvedAt: approval?.approvedAt || null,
       providerMessageId,
       providerThreadId,
+      ...(submissionId ? { submissionId } : {}),
       errorCode
     };
     await this.#store.put(this.#auditKey(event.id), event);
@@ -215,7 +225,7 @@ export class PilotReplyWorkflow {
   }
 
   async prepare({ messageId, actorId } = {}) {
-    required(messageId, 'message_id', 180);
+    required(messageId, 'message_id', 240);
     const actor = required(actorId, 'actor_id', 160);
     const result = await this.#provider.getMessage({
       accountId: this.#accountId,
@@ -228,7 +238,7 @@ export class PilotReplyWorkflow {
 
     const analysis = analyzeMessage(message);
     const content = normalizeOutboundContent({
-      providerType: 'gmail',
+      providerType: this.#providerType,
       accountId: this.#accountId,
       recipients: {
         to: [{ name: message.sender?.name || '', address: sender }],
@@ -237,7 +247,8 @@ export class PilotReplyWorkflow {
       },
       subject: '',
       body: generateReplyBody(message, analysis),
-      threadId: message.threadId
+      threadId: message.threadId,
+      ...(typeof this.#provider.replyContext === 'function' ? await this.#provider.replyContext(message) : {})
     });
 
     const now = this.#clock();
@@ -264,7 +275,7 @@ export class PilotReplyWorkflow {
   async edit({ draftId, body, actorId } = {}) {
     const actor = required(actorId, 'actor_id', 160);
     const draft = await this.#loadDraft(draftId);
-    if (['SENDING', 'SENT'].includes(draft.state)) throw new ApprovalError('draft_not_editable');
+    if (['SENDING', 'SENT', 'AMBIGUOUS'].includes(draft.state)) throw new ApprovalError('draft_not_editable');
     if (typeof body !== 'string' || body.length === 0 || body.length > 100_000) throw new ApprovalError('invalid_body');
 
     if (draft.approvalId) {
@@ -300,7 +311,7 @@ export class PilotReplyWorkflow {
   async requestReview({ draftId, ttlMs = DEFAULT_APPROVAL_TTL_MS, actorId } = {}) {
     const actor = required(actorId, 'actor_id', 160);
     const draft = await this.#loadDraft(draftId);
-    if (['SENDING', 'SENT'].includes(draft.state)) throw new ApprovalError('draft_not_reviewable');
+    if (['SENDING', 'SENT', 'AMBIGUOUS'].includes(draft.state)) throw new ApprovalError('draft_not_reviewable');
     if (!Number.isSafeInteger(ttlMs) || ttlMs < 60_000 || ttlMs > 86_400_000) throw new ApprovalError('invalid_ttl');
 
     if (draft.approvalId) {
@@ -379,7 +390,7 @@ export class PilotReplyWorkflow {
     if (approval.state !== 'APPROVED') throw new ApprovalError('explicit_approval_required');
 
     const draft = await this.#loadDraft(approval.draftId);
-    if (draft.approvalId !== approval.id || draft.contentHash !== approval.contentHash) {
+    if (draft.approvalId !== approval.id || draft.contentHash !== approval.contentHash || computeApprovalHash(draft.content) !== approval.contentHash) {
       approval.state = 'EDITED';
       await this.#store.put(this.#approvalKey(approval.id), approval);
       await this.#appendAudit({
@@ -392,6 +403,10 @@ export class PilotReplyWorkflow {
       throw new ApprovalError('content_changed');
     }
 
+    // Claim once across serverless instances before any provider write. Never release an uncertain send.
+    if (typeof this.#store.claim === 'function' && !await this.#store.claim(`send:${draft.id}`, { approvalId: approval.id })) {
+      throw new ApprovalError('send_ambiguous_reconciliation_required');
+    }
     approval.state = 'SENDING';
     draft.state = 'SENDING';
     draft.updatedAt = this.#clock();
@@ -401,7 +416,7 @@ export class PilotReplyWorkflow {
 
     const permit = this.#authority.issue({
       approvalId: approval.id,
-      providerType: 'gmail',
+      providerType: this.#providerType,
       accountId: this.#accountId,
       contentHash: approval.contentHash,
       idempotencyKey: approval.idempotencyKey,
@@ -415,6 +430,9 @@ export class PilotReplyWorkflow {
         subject: draft.content.subject,
         body: draft.content.body,
         threadId: draft.content.threadId,
+        replyToMessageId: draft.content.replyToMessageId,
+        providerAccountId: draft.content.providerAccountId,
+        accountLabel: draft.content.accountLabel,
         contentHash: draft.contentHash,
         idempotencyKey: approval.idempotencyKey,
         approvalPermit: permit
@@ -423,6 +441,7 @@ export class PilotReplyWorkflow {
       approval.providerResult = {
         providerMessageId: result.providerMessageId,
         providerThreadId: result.providerThreadId || null,
+        ...(result.submissionId ? { submissionId: result.submissionId } : {}),
         idempotencyKey: approval.idempotencyKey
       };
       draft.state = 'SENT';
@@ -435,7 +454,8 @@ export class PilotReplyWorkflow {
         draft,
         approval,
         providerMessageId: result.providerMessageId,
-        providerThreadId: result.providerThreadId || null
+        providerThreadId: result.providerThreadId || null,
+        submissionId: result.submissionId || null
       });
       return publicApproval(approval);
     } catch (error) {
