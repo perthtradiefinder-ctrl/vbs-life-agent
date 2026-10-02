@@ -155,16 +155,22 @@ export class ComposioOutlookTransport {
   }
 
   async sendApprovedDraft({ content, providerThreadId, assertApproval } = {}) {
+    let failureStage = 'reply_session';
     try {
       if (typeof assertApproval !== 'function') throw new EmailProviderError('forbidden');
       const sessionId = await this.#session();
       assertApproval();
+      failureStage = 'create_reply';
       const created = await this.#client.createOutlookReplyDraft({ sessionId, messageId: content.replyToMessageId });
+      failureStage = 'validate_created_reply';
       if (typeof created?.id !== 'string' || !created.id || created.id === content.replyToMessageId || created.isDraft !== true || created.conversationId !== providerThreadId) throw new EmailProviderError('forbidden');
       const messageId = created.id;
       assertApproval();
+      failureStage = 'update_reply';
       await this.#client.updateOutlookReplyDraft({ sessionId, messageId, content });
+      failureStage = 'readback_reply';
       const actual = await this.#client.fetchOutlookReplyDraft({ sessionId, messageId });
+      failureStage = 'validate_reply';
       const people = (items) => (Array.isArray(items) ? items : []).map((item) => ({ name: item.emailAddress?.name || '', address: item.emailAddress?.address || '' }));
       const actualRecipients = { to: people(actual?.toRecipients), cc: people(actual?.ccRecipients), bcc: people(actual?.bccRecipients) };
       if (actual?.id !== messageId || actual.isDraft !== true || actual.conversationId !== providerThreadId
@@ -173,11 +179,14 @@ export class ComposioOutlookTransport {
         || !['toRecipients', 'ccRecipients', 'bccRecipients'].every((key) => Array.isArray(actual[key]))
         || JSON.stringify(actualRecipients) !== JSON.stringify(content.recipients)) throw new EmailProviderError('forbidden');
       assertApproval();
+      failureStage = 'send_reply';
       await this.#client.sendOutlookDraft({ sessionId, messageId });
       // Graph accepts a draft submission without returning the final Sent Items ID.
       return { providerMessageId: null, providerThreadId: null, submissionId: messageId };
     } catch (error) {
-      throw providerError(error);
+      const safeError = providerError(error);
+      safeError.failureStage = failureStage;
+      throw safeError;
     }
   }
 

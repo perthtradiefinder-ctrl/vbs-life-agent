@@ -347,10 +347,19 @@ export class OutlookEmailProvider extends EmailProvider {
       if (error instanceof ApprovalPermitError) throw new EmailProviderError('forbidden');
       throw error;
     }
-    const profile = await this.#transport.profile();
-    if (profile?.id !== content.providerAccountId || (profile?.mail || profile?.userPrincipalName) !== content.accountLabel) throw new EmailProviderError('forbidden');
-    const { message } = await this.getMessage({ accountId, messageId: content.replyToMessageId, includeBody: false });
-    if (message.threadId !== content.threadId) throw new EmailProviderError('forbidden');
+    let profile;
+    let message;
+    let failureStage = 'verify_account';
+    try {
+      profile = await this.#transport.profile();
+      if (profile?.id !== content.providerAccountId || (profile?.mail || profile?.userPrincipalName) !== content.accountLabel) throw new EmailProviderError('forbidden');
+      failureStage = 'verify_source';
+      ({ message } = await this.getMessage({ accountId, messageId: content.replyToMessageId, includeBody: false }));
+      if (message.threadId !== content.threadId) throw new EmailProviderError('forbidden');
+    } catch (error) {
+      if (error instanceof EmailProviderError) error.failureStage = failureStage;
+      throw error;
+    }
     const assertApproval = () => {
       try { this.#approvalAuthority.verify(approvalPermit, { providerType: 'outlook', accountId, contentHash, idempotencyKey }); }
       catch { throw new EmailProviderError('forbidden'); }

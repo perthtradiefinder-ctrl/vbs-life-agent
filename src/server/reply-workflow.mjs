@@ -12,6 +12,11 @@ const MAX_AUDIT_INDEX = 200;
 const MAX_SENT_INDEX = 100;
 const MAX_AUDIT_LIMIT = 100;
 const MAX_SENT_LIMIT = 50;
+const SEND_FAILURE_STAGES = new Set(['verify_account', 'verify_source', 'reply_session', 'create_reply', 'validate_created_reply', 'update_reply', 'readback_reply', 'validate_reply', 'send_reply']);
+
+function safeFailureStage(value) {
+  return typeof value === 'string' && SEND_FAILURE_STAGES.has(value) ? value : null;
+}
 
 function id(prefix) {
   return `${prefix}_${randomUUID().replace(/-/g, '')}`;
@@ -110,6 +115,7 @@ function publicAuditEvent(record) {
     providerMessageId: record.providerMessageId || null,
     providerThreadId: record.providerThreadId || null,
     errorCode: record.errorCode || null,
+    ...(safeFailureStage(record.failureStage) ? { failureStage: record.failureStage } : {}),
     ...(record.submissionId ? { submissionId: record.submissionId } : {})
   });
 }
@@ -170,7 +176,8 @@ export class PilotReplyWorkflow {
     providerMessageId = null,
     providerThreadId = null,
     submissionId = null,
-    errorCode = null
+    errorCode = null,
+    failureStage = null
   } = {}) {
     const actor = required(actorId, 'actor_id', 160);
     const now = this.#clock();
@@ -190,7 +197,8 @@ export class PilotReplyWorkflow {
       providerMessageId,
       providerThreadId,
       ...(submissionId ? { submissionId } : {}),
-      errorCode
+      errorCode,
+      ...(safeFailureStage(failureStage) ? { failureStage } : {})
     };
     await this.#store.put(this.#auditKey(event.id), event);
     await this.#appendIndex(AUDIT_INDEX_KEY, event.id, MAX_AUDIT_INDEX);
@@ -475,7 +483,8 @@ export class PilotReplyWorkflow {
         actorId: actor,
         draft,
         approval,
-        errorCode: error instanceof EmailProviderError ? error.category : 'send_failed'
+        errorCode: error instanceof EmailProviderError ? error.category : 'send_failed',
+        failureStage: error instanceof EmailProviderError ? error.failureStage : null
       });
       throw new ApprovalError(ambiguous ? 'send_ambiguous_reconciliation_required' : 'send_failed_new_approval_required');
     }

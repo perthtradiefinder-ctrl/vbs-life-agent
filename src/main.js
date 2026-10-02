@@ -585,6 +585,12 @@ function renderAuditItem(item) {
   appendActivityField(body, 'Thread ID', item.providerThreadId);
   appendActivityField(body, 'Draft submission ID', item.submissionId);
   appendActivityField(body, 'Error', item.errorCode);
+  const stageLabels = {
+    verify_account: 'Verify Outlook account', verify_source: 'Verify source message', reply_session: 'Resolve reply session',
+    create_reply: 'Create reply draft', validate_created_reply: 'Check new draft', update_reply: 'Set approved draft content',
+    readback_reply: 'Read back approved draft', validate_reply: 'Check exact draft content', send_reply: 'Submit approved draft'
+  };
+  appendActivityField(body, 'Stage', Object.hasOwn(stageLabels, item.failureStage) ? stageLabels[item.failureStage] : null);
 
   card.append(heading, body);
   return card;

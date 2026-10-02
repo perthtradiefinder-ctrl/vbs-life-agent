@@ -51,9 +51,19 @@ Primary contracts inspected before the repair:
 
 The browser handler regression executes the actual Send handler with synthetic DOM/API surfaces: cancel sends nothing; pending sends block editing; ambiguity, timeout, authentication and failed outcomes remove retry controls; history/audit refresh; repeated interactions never send again; successful rendering remains. Synthetic adapter tests cover Platform and legacy envelopes, explicit errors, malformed responses, HTML rejection and bounded readback targeting. All data in automated tests is synthetic.
 
+## 2026-10-03 post-fix invalid-request evidence
+
+Owner screenshots IMG_3327–IMG_3329 confirm Gmail successful send/history and Outlook SEND_FAILED with category `invalid_request` at 05:32:59 AWST, with empty Outlook Sent history. This was release `67e359b99a89a25acfe254ae2ae25b30a0eb0a2c`, CI 296 PASS, deploy `6abe5550b9f5810007dcc99d` READY. No screenshot contents, identities, hashes or provider IDs are stored here.
+
+The three current write input schemas were rediscovered and match `outlook-write-schemas.json`. The existing error category is insufficient to locate the rejected request. A production permission failure, particular malformed payload or provider bug is not established. No speculative request/schema/permission changes are made.
+
+The diagnostic checkpoint records only allowlisted stage constants: account/source verification, reply session, create, new-draft checks, update, readback, exact-content checks and submission. Raw provider error strings, HTTP request bodies, arbitrary traces and credential/session data remain excluded. UI Audit trail translates recognized constants into Stage labels; old records have no inferred stage. Stage-specific HTTP 400 synthetic tests and browser rendering tests pass. Failed and uncertain approvals remain blocked; diagnostics do not reset a claim, create a new approval or replay a request.
+
+The next controlled iPhone attempt must confirm exact receipt and threading plus sanitized history/audit. If it fails, provide the new Stage and Error fields; the old failure card cannot gain a stage retrospectively. This is a diagnostic deployment, not a proven fix of invalid_request.
+
 ## Required post-fix production iPhone UAT
 
-1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v12 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
+1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v13 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
 2. Explain that message, then Draft reply. Confirm the displayed Outlook account, recipient and subject. Edit the body and save. Confirm draft preparation has not created/sent a mailbox message.
 3. Review exact draft, then Approve exact draft. Confirm approval alone does not send. Edit again and verify the old approval cannot send; review and approve the new exact body.
 4. Choose the separate Send approved reply action and confirm the exact controlled message. Confirm one received reply with the approved recipient, subject and body in the correct conversation; check Outlook Sent Items. Do not retry if an ambiguous outcome occurs.

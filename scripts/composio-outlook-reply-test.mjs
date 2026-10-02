@@ -43,6 +43,7 @@ class MemoryStore {
 function harness(behavior = 'success') {
   let now = Date.now();
   let changedAccount = false;
+  let faultStage = null;
   let draft;
   const calls = [];
   const store = new MemoryStore();
@@ -68,6 +69,7 @@ function harness(behavior = 'success') {
       ]
     });
     calls.push({ slug, args });
+    if (faultStage === slug) return new Response(JSON.stringify({ error: { message: 'Synthetic private content and credential sentinel', code: 'untrusted-private-code' } }), { status: 400 });
     if (contracts[slug]) validate(contracts[slug].input_schema, args);
     let data;
     if (slug === 'OUTLOOK_GET_PROFILE') data = { id: changedAccount ? 'other-account' : 'synthetic-account', mail: 'owner@synthetic.test' };
@@ -119,7 +121,7 @@ function harness(behavior = 'success') {
     const provider = createPilotOutlookProvider({ composioClient: client, composioSessionId: 'synthetic-session', approvalAuthority });
     return { provider, workflow: new PilotReplyWorkflow({ provider, approvalAuthority, providerType: 'outlook', accountId: ACCOUNT, store, clock }) };
   }
-  return { calls, store, workflow, advance: () => { now += 700_000; }, switchAccount: () => { changedAccount = true; } };
+  return { calls, store, workflow, armFault: (slug) => { faultStage = slug; }, advance: () => { now += 700_000; }, switchAccount: () => { changedAccount = true; } };
 }
 
 async function approved(h) {
@@ -187,6 +189,33 @@ const pendingRecord = await pending.store.get(`approval:${pendingApproved.approv
 await pending.store.put(`approval:${pendingRecord.id}`, { ...pendingRecord, state: 'SENDING' });
 await assert.rejects(() => pending.workflow().workflow.send({ approvalId: pendingRecord.id, actorId: ACTOR }), (e) => e.code === 'send_in_progress_reconciliation_required');
 assert.equal(pending.calls.some((call) => WRITE_TOOLS.includes(call.slug)), false);
+
+// A 400 at any request stage records only a fixed stage and safe category.
+for (const [slug, stage] of [
+  ['OUTLOOK_GET_PROFILE', 'verify_account'], ['OUTLOOK_GET_MESSAGE', 'verify_source'],
+  ['OUTLOOK_CREATE_DRAFT_REPLY', 'create_reply'], ['OUTLOOK_UPDATE_EMAIL', 'update_reply'],
+  ['OUTLOOK_REPLY_DRAFT_READBACK', 'readback_reply'], ['OUTLOOK_SEND_DRAFT', 'send_reply']
+]) {
+  const h = harness();
+  const { approval: a } = await approved(h);
+  h.armFault(slug);
+  await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }), (e) => e.code === 'send_failed_new_approval_required');
+  const count = h.calls.length;
+  await assert.rejects(() => h.workflow().workflow.send({ approvalId: a.id, actorId: ACTOR }), (e) => e.code === 'send_failed_new_approval_required');
+  assert.equal(h.calls.length, count, 'Stage diagnostics must never replay the failed request');
+  const audit = await h.workflow().workflow.listAudit();
+  const failure = audit.find((e) => e.eventType === 'SEND_FAILED');
+  assert.equal(failure.state, 'SEND_FAILED');
+  assert.equal(failure.errorCode, 'invalid_request');
+  assert.equal(failure.failureStage, stage);
+  assert.equal((await h.workflow().workflow.listSentHistory()).length, 0);
+  const serialized = JSON.stringify(audit);
+  for (const value of ['Synthetic private', 'credential sentinel', 'untrusted-private-code', 'synthetic-session', 'synthetic-test-key', 'sender@synthetic.test']) assert.equal(serialized.includes(value), false);
+  const key = `audit:event:${failure.id}`;
+  const record = await h.store.get(key);
+  await h.store.put(key, { ...record, failureStage: 'UNTRUSTED_PRIVATE_STAGE' });
+  assert.equal(JSON.stringify(await h.workflow().workflow.listAudit()).includes('UNTRUSTED_PRIVATE_STAGE'), false);
+}
 
 // Caller input cannot choose a proxy method, target, fields or headers.
 let boundedRead;

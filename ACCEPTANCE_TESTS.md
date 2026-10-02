@@ -43,3 +43,5 @@ When Outlook, Yahoo or generic IMAP/SMTP is activated later:
 - `npm test` and `npm run site:build` must pass, including the existing stateless Outlook Explain regression.
 - Local and CI results do not satisfy the production iPhone gate. Controlled iPhone draft/edit/review/approval/separate send, receipt/threading, sanitized bounded Sent history/Audit trail and Gmail switch-back must pass before `COMPOSIO-05B.passes=true`.
 - The exact human UAT checklist and accepted-submission-versus-receipt distinction are in `docs/COMPOSIO_05B_OUTLOOK_REPLIES.md`.
+
+- Outlook failure diagnostics must expose only fixed allowlisted stages and safe categories; raw errors, request payloads and arbitrary trace values are excluded. Synthetic HTTP 400 tests must cover each request step and prove that stage reporting does not replay writes or create successful history.

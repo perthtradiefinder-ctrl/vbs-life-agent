@@ -66,4 +66,13 @@ async function exercise({ code, confirmed = true, success = false } = {}) {
 for (const code of ['send_ambiguous_reconciliation_required', 'send_in_progress_reconciliation_required', 'send_failed_new_approval_required', 'request_timeout', 'authentication_required', 'approval_expired', 'content_changed', 'explicit_approval_required', undefined]) await exercise({ code });
 await exercise({ confirmed: false });
 await exercise({ success: true });
+const auditFields = [];
+const auditContext = vm.createContext({
+  document: { createElement: () => ({ append() {} }) },
+  auditEventLabel: () => 'Synthetic failure', formatAuditTime: () => 'Synthetic time',
+  appendActivityField: (_container, label, value) => { if (value) auditFields.push({ label, value }); }
+});
+vm.runInContext(source.slice(source.indexOf('function renderAuditItem('), source.indexOf('\nasync function loadReplyActivity()')) + '\nrenderAuditItem({failureStage:"update_reply",errorCode:"invalid_request"}); renderAuditItem({failureStage:"__proto__"}); renderAuditItem({failureStage:"UNTRUSTED_PRIVATE_STAGE"});', auditContext);
+assert.equal(auditFields.filter((f) => f.label === 'Stage').length, 1);
+assert.equal(auditFields.find((f) => f.label === 'Stage').value, 'Set approved draft content');
 console.log('Reply UI regression passed: cancel performs no send; pending/uncertain/failed outcomes block edits and retries, refresh activity, and preserve successful rendering.');
