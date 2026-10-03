@@ -23,6 +23,7 @@ const gmailDisconnect = document.querySelector('#gmail-disconnect');
 const gmailUse = document.querySelector('#gmail-use');
 const outlookStatus = document.querySelector('#outlook-status');
 const outlookConnect = document.querySelector('#outlook-connect');
+const outlookReconnect = document.querySelector('#outlook-reconnect');
 const outlookUse = document.querySelector('#outlook-use');
 const mailProviderPill = document.querySelector('#mail-provider-pill');
 const activeProviderTitle = document.querySelector('#active-provider-title');
@@ -73,6 +74,7 @@ function updateProviderUI() {
   if (gmailUse) gmailUse.hidden = !gmailConnected || activeProvider === 'gmail';
   if (outlookUse) outlookUse.hidden = !outlookConnected || activeProvider === 'outlook';
   if (outlookConnect) outlookConnect.hidden = outlookConnected;
+  if (outlookReconnect) outlookReconnect.hidden = !outlookConnected;
   for (const section of mailActivitySections) section.hidden = activeProvider !== 'gmail';
 
   gmailStatusText.textContent = pilotConnected
@@ -330,6 +332,8 @@ async function loadStatus() {
     gmailStatusText.textContent = 'Gmail connection was not completed. Try Connect Gmail again.';
   } else if (!outlookConnected && outlookOutcome === 'failed') {
     gmailStatusText.textContent = 'Outlook connection was not completed. Try Connect Outlook again.';
+  } else if (outlookConnected && outlookOutcome === 'reauthorized') {
+    gmailStatusText.textContent = 'Outlook permissions refreshed. Prepare a new controlled reply; do not retry an old approval.';
   }
 
   if (pilotConnected) {
@@ -352,6 +356,14 @@ if (outlookConnect) {
     outlookConnect.disabled = true;
     gmailStatusText.textContent = 'Opening Microsoft’s secure consent screen…';
     window.location.assign(API_BASE + '/outlook/connect/start');
+  });
+}
+
+if (outlookReconnect) {
+  outlookReconnect.addEventListener('click', () => {
+    outlookReconnect.disabled = true;
+    gmailStatusText.textContent = 'Opening Microsoft’s secure consent screen to refresh Outlook reply permissions…';
+    window.location.assign(API_BASE + '/outlook/connect/start?reauthorize=write');
   });
 }
 

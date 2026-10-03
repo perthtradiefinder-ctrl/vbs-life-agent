@@ -16,6 +16,7 @@ for (const marker of [
   'id="gmail-status"',
   'id="gmail-connect"',
   'id="gmail-disconnect"',
+  'id="outlook-reconnect"',
   'id="important-list"',
   'id="mail-list"',
   'id="reminder-status"',
