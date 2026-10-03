@@ -1,5 +1,16 @@
 # Progress
 
+## COMPOSIO-05B repair checkpoint — 2026-10-03 — failure localized to create-reply; permission refresh added
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`.
+- **New production evidence:** owner screenshots IMG_3338–IMG_3339 show Reply prepared → Reply edited → Review requested → Approval granted → Send started → **Send ambiguous** at 15:33:54 AWST, Error `unavailable`, Stage **Create reply draft**. Outlook Sent history remains empty. The prior approval is not retried.
+- **Localization:** the failure occurs before update, readback or send. Source inspection confirms the reply context stores the raw Microsoft provider message ID and the same source can be read immediately before create-reply, so no internal-ID conversion defect is found.
+- **Permission gap:** Microsoft Graph createReply requires `Mail.ReadWrite`; draft send requires `Mail.Send`. The Outlook connection was established before COMPOSIO-05B and the existing connection flow reused any account whose profile read succeeded, so there was no explicit path to obtain newly required write consent. Composio documents that existing OAuth connections keep prior scopes until the user reconnects after a scope change.
+- **Built:** add a connected-account **Refresh permissions** control. `/api/pilot/outlook/connect/start?reauthorize=write` deliberately bypasses the read/profile reuse shortcut and opens a fresh Composio/Microsoft consent link. Browser-bound signed state and callback validation remain; the callback reports `outlook=reauthorized`. No provider write occurs during refresh. Service-worker cache advances to v14.
+- **Verification:** branch run 300 failed only because `pilot-check` still asserted v13; the assertion was corrected. Branch GitHub Actions run 301 / `37107381710` then **PASS** with full `npm test`, including shell, security, approval, reply, Outlook connection, provider and pilot regressions.
+- **Security invariants:** no send retry, no old approval reuse, no direct provider send, no mailbox-body logging, no token exposure, no new provider application and no broader write tool allowlist. Gmail code path is unchanged.
+- **Remaining blocker:** production deploy of this repair, user completion of **Refresh permissions**, then one new controlled iPhone draft → edit → review → explicit approval → separate Send. Success still requires receipt/threading, Outlook Sent history/Audit and Gmail switch-back before `passes=true`.
+
 ## COMPOSIO-05B reconciliation checkpoint — 2026-10-03 — diagnostic release verified, controlled UAT still required
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.

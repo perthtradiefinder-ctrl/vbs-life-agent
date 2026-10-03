@@ -101,4 +101,27 @@ response = await handlePilotRequest(
 assert.equal(response.status, 303);
 assert.equal(response.headers.get('location'), 'https://pilot.synthetic.test/?outlook=connected#mail');
 
-console.log('COMPOSIO-05A Outlook connect flow passed: one-time browser-bound state, Composio Platform link, profile verification and Life Agent session issuance are enforced.');
+const linksBeforeRefresh = calls.filter((call) => call.method === 'link').length;
+response = await handlePilotRequest(
+  new Request('https://pilot.synthetic.test/api/pilot/outlook/connect/start?reauthorize=write'),
+  { outlookConnectionFlow: flow }
+);
+assert.equal(response.status, 302);
+assert.equal(response.headers.get('location'), 'https://connect.composio.dev/link/lk_outlook_synthetic');
+assert.equal(calls.filter((call) => call.method === 'link').length, linksBeforeRefresh + 1);
+const refreshCookie = response.headers.get('set-cookie') || '';
+const refreshMatch = refreshCookie.match(/vbs_composio_outlook_state=([^;,]+)/);
+assert.ok(refreshMatch, 'Outlook permission refresh must issue a fresh state cookie.');
+const refreshLink = calls.filter((call) => call.method === 'link').at(-1);
+const refreshCallback = new URL(refreshLink.callbackUrl);
+assert.ok(refreshCallback.searchParams.get('state'));
+response = await handlePilotRequest(
+  new Request(refreshCallback.toString(), {
+    headers: { cookie: `vbs_composio_outlook_state=${refreshMatch[1]}` }
+  }),
+  { outlookConnectionFlow: flow }
+);
+assert.equal(response.status, 303);
+assert.equal(response.headers.get('location'), 'https://pilot.synthetic.test/?outlook=reauthorized#mail');
+
+console.log('COMPOSIO Outlook connect flow passed: one-time browser-bound state, normal connection reuse, and explicit write-permission reauthorization are enforced.');

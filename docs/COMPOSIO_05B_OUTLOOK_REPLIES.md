@@ -69,6 +69,18 @@ A bounded read-only mailbox reconciliation retrieved metadata only. Drafts was e
 
 No subject, body, recipient, message ID, account ID, credential, token or Composio session value is recorded. The next valid evidence is one new controlled iPhone attempt on v13; if it fails, capture only the sanitized Stage/Error.
 
+## 2026-10-03 create-reply-stage evidence and permission-refresh repair
+
+Owner screenshots IMG_3338–IMG_3339 provide the first stage-specific production evidence. The controlled Outlook workflow reached Reply prepared, Reply edited, Review requested, Approval granted and Send started, then became `AMBIGUOUS` at 15:33:54 AWST with safe Error `unavailable` and Stage **Create reply draft**. Outlook Sent history remained empty. No screenshot, content hash, mailbox body, recipient, provider message ID or account identifier is committed.
+
+This localizes the failure to the first provider write. The source message was successfully re-read immediately before that step, and code inspection confirms `replyToMessageId` is the raw Microsoft provider message ID rather than the Life Agent internal normalized ID. No locator-conversion repair is justified.
+
+Microsoft Graph requires `Mail.ReadWrite` to create a reply draft and `Mail.Send` to submit an existing draft. The current Outlook connection was created before the approved-write story, while the existing connect flow returned immediately when a read/profile call succeeded. Composio documents that changing OAuth scopes affects new connections only and that existing users must reconnect to grant new scopes. This is evidence for a permission-refresh gap, not proof of the exact upstream rejection string because raw provider errors remain intentionally excluded.
+
+The repair adds a visible **Refresh permissions** action for an already connected Outlook account. It calls the same existing server-side Composio connection flow with `reauthorize=write`, deliberately bypasses the profile-only reuse shortcut, issues a fresh browser-bound state record, and opens a new Microsoft consent link. The callback retains exact state/cookie validation and returns `outlook=reauthorized` after profile verification. Permission refresh performs no provider write, does not resend or unlock any prior approval, and does not change the three-tool write allowlist. Shell cache advances to v14.
+
+Branch CI run 300 failed solely because the pilot contract still expected v13. After advancing that assertion, run 301 / `37107381710` passed the complete `npm test` suite. Production deployment and post-refresh iPhone UAT remain required.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v13 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.

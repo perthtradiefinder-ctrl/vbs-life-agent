@@ -123,17 +123,27 @@ export class ComposioOutlookConnectFlow {
     return profile;
   }
 
-  async start() {
+  async start(request) {
     try {
+      let reauthorizeWrite = false;
+      try {
+        const url = new URL(request?.url || this.#callbackUrl);
+        reauthorizeWrite = url.searchParams.get('reauthorize') === 'write';
+      } catch {
+        reauthorizeWrite = false;
+      }
+
       const session = await this.#client.createSession({ userId: this.#userId });
       if (typeof session?.session_id !== 'string' || !session.session_id) throw new Error('Composio session was not created');
 
-      try {
-        await this.#verifiedProfile(session.session_id);
-        const appSession = await this.#createAppSession();
-        return redirect(`${this.#appUrl}/?outlook=connected#mail`, 303, [appSession.cookie]);
-      } catch {
-        // No usable Outlook connection exists in the production Platform project yet.
+      if (!reauthorizeWrite) {
+        try {
+          await this.#verifiedProfile(session.session_id);
+          const appSession = await this.#createAppSession();
+          return redirect(`${this.#appUrl}/?outlook=connected#mail`, 303, [appSession.cookie]);
+        } catch {
+          // No usable Outlook connection exists in the production Platform project yet.
+        }
       }
 
       const state = randomBytes(32).toString('base64url');
@@ -141,7 +151,7 @@ export class ComposioOutlookConnectFlow {
       await this.#vault.save({
         accountId: STATE_RECORD_ID,
         provider: STATE_PROVIDER,
-        credentials: { state, expiresAt }
+        credentials: { state, expiresAt, purpose: reauthorizeWrite ? 'write_permissions' : 'connect' }
       });
 
       const callback = new URL(this.#callbackUrl);
@@ -184,7 +194,8 @@ export class ComposioOutlookConnectFlow {
       await this.#verifiedProfile(session.session_id);
 
       const appSession = await this.#createAppSession();
-      return redirect(`${this.#appUrl}/?outlook=connected#mail`, 303, [
+      const outcome = record.purpose === 'write_permissions' ? 'reauthorized' : 'connected';
+      return redirect(`${this.#appUrl}/?outlook=${outcome}#mail`, 303, [
         appSession.cookie,
         clearCookie()
       ]);
