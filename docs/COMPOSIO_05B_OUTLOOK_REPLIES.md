@@ -61,6 +61,14 @@ The diagnostic checkpoint records only allowlisted stage constants: account/sour
 
 The next controlled iPhone attempt must confirm exact receipt and threading plus sanitized history/audit. If it fails, provide the new Stage and Error fields; the old failure card cannot gain a stage retrospectively. This is a diagnostic deployment, not a proven fix of invalid_request.
 
+## 2026-10-03 bounded reconciliation after diagnostic deployment
+
+Production publication of the diagnostic checkpoint is verified at main `962ab49cca373dc14909e6f993acc7798a8980cf`, GitHub Actions run 297 / `37069466940` PASS and Netlify deploy `6ac027d4de0d6c000894bb52` READY with zero deployment secret-scan matches. The active Outlook connection and the three minimum write schemas were rechecked; no schema mismatch was found.
+
+A bounded read-only mailbox reconciliation retrieved metadata only. Drafts was empty, Sent Items had no new 2026 item, and no mailbox item was created around the failed 05:32:59 AWST attempt. This demonstrates that the failed attempt did not leave an orphan draft and did not result in a hidden successful send. It does not identify which request returned `invalid_request`, so no speculative payload, tool, permission or retry change is made.
+
+No subject, body, recipient, message ID, account ID, credential, token or Composio session value is recorded. The next valid evidence is one new controlled iPhone attempt on v13; if it fails, capture only the sanitized Stage/Error.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v13 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.

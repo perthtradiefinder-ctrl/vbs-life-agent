@@ -1,5 +1,14 @@
 # Progress
 
+## COMPOSIO-05B reconciliation checkpoint — 2026-10-03 — diagnostic release verified, controlled UAT still required
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
+- **Production publication:** main `962ab49cca373dc14909e6f993acc7798a8980cf`; GitHub Actions Life Agent CI run 297 / `37069466940` PASS; Netlify production deploy `6ac027d4de0d6c000894bb52` READY at the exact commit, one `pilot` function, zero deployment secret-scan matches.
+- **Schema recheck:** the active Outlook Composio connection is healthy and the current `OUTLOOK_CREATE_DRAFT_REPLY`, `OUTLOOK_UPDATE_EMAIL` and `OUTLOOK_SEND_DRAFT` input contracts still match the committed minimum write allowlist. No schema/permission change is justified from static inspection.
+- **Read-only reconciliation:** bounded metadata-only reads checked recent Outlook Drafts, Sent Items and mailbox items around the failed 05:32:59 AWST attempt. Drafts was empty; Sent Items had no new 2026 send; no mailbox item was created around that failed attempt. Therefore the failed attempt did not leave an orphan draft and did not silently send. No body, subject, recipient, provider ID, account ID, token, credential or session value is copied into repository evidence.
+- **Security invariants:** no live write was executed by the agent; no approval was reused; no send was retried; no mailbox ingestion or attachment retrieval; exact-content approval, single-use claim and no-blind-retry behavior remain unchanged.
+- **Remaining blocker:** one new controlled production iPhone draft → edit → review → explicit approval → separate Send is required on the v13 diagnostic release. If it fails, the newly exposed safe Stage/Error identifies the exact request stage. If it succeeds, receipt/threading, bounded Sent history/Audit and Gmail switch-back must be demonstrated before `passes=true`.
+
 ## Authoritative diagnostic checkpoint — 2026-10-03 — COMPOSIO-05B Outlook invalid_request remains unresolved
 
 This checkpoint supersedes any suggestion that the earlier response/readback repair passed production send UAT. COMPOSIO-05B remains the sole eligible story, `passes=false`, `blocked=false`; no later story is started.
