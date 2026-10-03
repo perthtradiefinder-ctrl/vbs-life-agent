@@ -1,5 +1,16 @@
 # Progress
 
+## COMPOSIO-05B readback repair — 2026-10-03 — invalid_request localized to opaque draft-ID bound
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`.
+- **Production iPhone evidence:** owner screenshots IMG_3351–IMG_3356 show the new controlled Outlook message was explained and the reply progressed through Draft → Review → Approval → separate Send. At 20:45:51 AWST the audit recorded **SEND_FAILED**, Error `invalid_request`, Stage **Read back approved draft**. Outlook Sent history remained empty. The failed approval is blocked and must not be retried.
+- **Localization:** the permission refresh fixed the earlier create-reply barrier because this run reached update/readback. The readback client rejected any provider draft ID longer than 240 characters locally, before the fixed Composio proxy GET. Microsoft/Composio expose Outlook message IDs as opaque strings; the active tool schema does not define a 240-character maximum.
+- **Built:** replace the 240-character assumption with a defensive 2048-character transport bound. URL encoding, the fixed Outlook-only GET endpoint, fixed text-body preference, fixed field selection and the no-general-proxy boundary are unchanged.
+- **Regression:** synthetic readback now proves a 512-character opaque provider ID is accepted and encoded unchanged; IDs above 2048 remain rejected. Existing exact-content, recipient, thread, attachment, approval, idempotency and no-blind-retry tests remain intact.
+- **Verification:** branch GitHub Actions run 306 / `37124604215` **PASS** with full `npm test`.
+- **Security invariants:** no failed send retry; no old approval reuse; no model/provider direct send; no raw provider error persistence; no mailbox contents committed; no new write tool; Gmail path unchanged.
+- **Remaining blocker:** publish this repair to the existing Netlify production site, then run one **new** controlled iPhone Outlook draft → review → approve → separate Send. A success must still prove receipt/threading, Sent history/Audit and Gmail switch-back before `passes=true`.
+
 ## COMPOSIO-05B repair checkpoint — 2026-10-03 — failure localized to create-reply; permission refresh added
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`.

@@ -81,9 +81,19 @@ The repair adds a visible **Refresh permissions** action for an already connecte
 
 Branch CI run 300 failed solely because the pilot contract still expected v13. After advancing that assertion, run 301 / `37107381710` passed the complete `npm test` suite. Production deployment and post-refresh iPhone UAT remain required.
 
+## 2026-10-03 readback-stage invalid_request and opaque-ID repair
+
+Owner screenshots IMG_3351–IMG_3356 show the post-permission-refresh production workflow reached the controlled Clarkson test message, prepared a reply, completed review and explicit approval, and entered the separate Send action. At 20:45:51 AWST the audit recorded `SEND_FAILED`, safe category `invalid_request`, Stage **Read back approved draft**, with no Outlook Sent-history success. No screenshot, mailbox text, recipient, content hash or provider identifier is committed.
+
+This is materially different from the earlier create-reply failure: create and update completed, so the authorization refresh moved the workflow forward. Code inspection of `fetchOutlookReplyDraft` found a deterministic application-side rejection before the proxy request: any Outlook draft ID longer than 240 characters raised `invalid_draft_id` with HTTP-category 400, which is surfaced to the audit as `invalid_request` at the readback stage.
+
+The 240-character threshold was not part of the discovered Composio schema or a Microsoft Graph message-ID contract. Outlook message IDs are provider-generated opaque strings and must not be assigned an application-specific format/length assumption. The repair preserves a defensive transport ceiling of 2048 characters while allowing long valid provider IDs. The fixed Outlook-only Graph endpoint, `GET` method, text-body preference, fixed selected fields and exact-content validation remain unchanged; there is still no browser/model route to arbitrary proxy execution.
+
+Synthetic coverage now passes a 512-character opaque draft ID through the readback builder and verifies exact URL encoding and fixed proxy targeting. Values above 2048 are still rejected. Branch GitHub Actions run 306 / `37124604215` passed the full `npm test` suite. This is synthetically verified only until production deploy and a new controlled iPhone send complete.
+
 ## Required post-fix production iPhone UAT
 
-1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the v13 shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
+1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the current shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
 2. Explain that message, then Draft reply. Confirm the displayed Outlook account, recipient and subject. Edit the body and save. Confirm draft preparation has not created/sent a mailbox message.
 3. Review exact draft, then Approve exact draft. Confirm approval alone does not send. Edit again and verify the old approval cannot send; review and approve the new exact body.
 4. Choose the separate Send approved reply action and confirm the exact controlled message. Confirm one received reply with the approved recipient, subject and body in the correct conversation; check Outlook Sent Items. Do not retry if an ambiguous outcome occurs.
