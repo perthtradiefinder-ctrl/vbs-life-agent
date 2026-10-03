@@ -227,7 +227,12 @@ await boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', mes
 assert.equal(boundedRead.endpoint, 'https://graph.microsoft.com/v1.0/me/messages/..%2Fdraft%3Fquery%3D1');
 assert.equal(boundedRead.method, 'GET');
 assert.equal(boundedRead.toolkit_slug, 'outlook');
-await assert.rejects(() => boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: 'x'.repeat(241) }), (e) => e.code === 'invalid_draft_id');
+// Provider message IDs are opaque. Long IDs must survive readback unchanged rather than
+// being rejected by an application-defined 240-character assumption.
+const longOpaqueDraftId = 'x'.repeat(512);
+await boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: longOpaqueDraftId });
+assert.equal(boundedRead.endpoint, `https://graph.microsoft.com/v1.0/me/messages/${longOpaqueDraftId}`);
+await assert.rejects(() => boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: 'x'.repeat(2049) }), (e) => e.code === 'invalid_draft_id');
 for (const mode of ['edited', 'expired', 'account-switch']) {
   const h = harness();
   const { draft: d, approval: a } = await approved(h);
