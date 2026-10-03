@@ -9,7 +9,8 @@
 - **Built:** add a connected-account **Refresh permissions** control. `/api/pilot/outlook/connect/start?reauthorize=write` deliberately bypasses the read/profile reuse shortcut and opens a fresh Composio/Microsoft consent link. Browser-bound signed state and callback validation remain; the callback reports `outlook=reauthorized`. No provider write occurs during refresh. Service-worker cache advances to v14.
 - **Verification:** branch run 300 failed only because `pilot-check` still asserted v13; the assertion was corrected. Branch GitHub Actions run 301 / `37107381710` then **PASS** with full `npm test`, including shell, security, approval, reply, Outlook connection, provider and pilot regressions.
 - **Security invariants:** no send retry, no old approval reuse, no direct provider send, no mailbox-body logging, no token exposure, no new provider application and no broader write tool allowlist. Gmail code path is unchanged.
-- **Remaining blocker:** production deploy of this repair, user completion of **Refresh permissions**, then one new controlled iPhone draft → edit → review → explicit approval → separate Send. Success still requires receipt/threading, Outlook Sent history/Audit and Gmail switch-back before `passes=true`.
+- **Production publication:** main `4d79c49ce5789fadaff400a21659b5f22abd80fa`; GitHub Actions run 302 / `37107536351` **PASS**; Netlify deploy `6ac0b32a3b573d00087f71a0` **READY** at that exact commit with one `pilot` function and zero deployment secret-scan matches across 2,891 files.
+- **Remaining blocker:** user completion of **Refresh permissions**, then one new controlled iPhone draft → edit → review → explicit approval → separate Send. Success still requires receipt/threading, Outlook Sent history/Audit and Gmail switch-back before `passes=true`.
 
 ## COMPOSIO-05B reconciliation checkpoint — 2026-10-03 — diagnostic release verified, controlled UAT still required
 
