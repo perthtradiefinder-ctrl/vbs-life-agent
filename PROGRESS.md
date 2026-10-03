@@ -9,7 +9,8 @@
 - **Regression:** synthetic readback now proves a 512-character opaque provider ID is accepted and encoded unchanged; IDs above 2048 remain rejected. Existing exact-content, recipient, thread, attachment, approval, idempotency and no-blind-retry tests remain intact.
 - **Verification:** branch GitHub Actions run 306 / `37124604215` **PASS** with full `npm test`.
 - **Security invariants:** no failed send retry; no old approval reuse; no model/provider direct send; no raw provider error persistence; no mailbox contents committed; no new write tool; Gmail path unchanged.
-- **Remaining blocker:** publish this repair to the existing Netlify production site, then run one **new** controlled iPhone Outlook draft → review → approve → separate Send. A success must still prove receipt/threading, Sent history/Audit and Gmail switch-back before `passes=true`.
+- **Production publication:** main `093c6f1a9e4f534b98c91f4dfe18906a542375cf`; GitHub Actions run 307 / `37124725995` **PASS**; Netlify deploy `6ac0fc6c5aff300008551d53` **READY** at that exact commit with one `pilot` function and zero deployment secret-scan matches across 2,891 files.
+- **Remaining blocker:** run one **new** controlled iPhone Outlook draft → review → approve → separate Send. A success must still prove receipt/threading, Sent history/Audit and Gmail switch-back before `passes=true`.
 
 ## COMPOSIO-05B repair checkpoint — 2026-10-03 — failure localized to create-reply; permission refresh added
 
