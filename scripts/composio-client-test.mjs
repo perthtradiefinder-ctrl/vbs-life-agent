@@ -113,7 +113,8 @@ assert.deepEqual(createBody.tools.outlook.enable.filter((tool) => /SEND|UPDATE|D
 assert.equal(Object.hasOwn(createBody.tools.outlook, 'enabled'), false);
 assert.equal(createBody.manage_connections.enable, true);
 assert.equal(Object.hasOwn(createBody.manage_connections, 'enabled'), false);
-assert.equal(createBody.workbench.enable_proxy_execution, false);
+assert.equal(createBody.workbench.enable, false);
+assert.equal(createBody.workbench.enable_proxy_execution, true);
 assert.equal(Object.hasOwn(createBody.workbench, 'proxy_execution_enabled'), false);
 
 assert.deepEqual(JSON.parse(calls[2].options.body), {
@@ -164,4 +165,4 @@ await assert.rejects(
   /bounded range/
 );
 
-console.log('Composio client contract passed: Gmail retains approved draft/send tools while Outlook is restricted to bounded reads and the three approved-reply tools.');
+console.log('Composio client contract passed: remote workbench stays disabled, server-only proxy readback is enabled, Gmail keeps approved draft/send tools, and Outlook remains limited to bounded reads plus the three approved-reply tools.');

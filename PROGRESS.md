@@ -1,5 +1,17 @@
 # Progress
 
+## COMPOSIO-05B session proxy capability repair — 2026-10-06 — readback was disabled by session configuration
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
+- **Production iPhone evidence:** owner screenshot IMG_3433 shows a new controlled Outlook attempt reaching separate Send and then **SEND_FAILED** at 00:12:04 AWST with Error `invalid_request`, Stage **Read back approved draft**. Outlook Sent history remains empty. The failed approval stays blocked and is not retried.
+- **Prior hypothesis corrected:** the v3 proxy-route change did not move the production failure stage, so that API-version mismatch was not the demonstrated production root cause.
+- **Deterministic configuration defect:** `createComposioClient.createSession()` configured `workbench.enable_proxy_execution=false`, while COMPOSIO-05B's exact plaintext verification calls that same session's `proxy_execute` endpoint. Current Composio session documentation states that setting `enable_proxy_execution=false` removes proxy execution from the session. This makes the readback path self-disabled before the request.
+- **Built:** keep `workbench.enable=false` so remote workbench/code-execution tools remain unavailable, and set only `enable_proxy_execution=true` for the server-held session. The existing readback remains fixed to Outlook, GET-only, one encoded draft ID, the plaintext `Prefer` header and bounded selected fields; callers still cannot supply an arbitrary proxy URL, method, headers or field list.
+- **Regression:** `scripts/composio-client-test.mjs` now asserts both `workbench.enable === false` and `workbench.enable_proxy_execution === true`; existing reply tests continue to prove fixed-target proxy construction and no blind retries.
+- **Verification:** branch GitHub Actions run 315 / `37339738143` **PASS** with the full `npm test` suite.
+- **Security invariants:** no old approval replay; no direct provider send; no new write tool; no remote workbench; no browser/model generic proxy; no mailbox contents/credentials/tokens committed; exact-content approval, single-use claim and failure no-retry behavior unchanged; Gmail path unchanged.
+- **Remaining blocker:** publish this repair to the existing Netlify production site, then perform one **new** controlled iPhone Outlook draft → review → explicit approval → separate Send. A pass still requires one exact receipt/correct thread, sanitized Sent history/Audit and Gmail switch-back.
+
 ## COMPOSIO-05B readback proxy repair — 2026-10-05 — v3.1 proxy route corrected to v3
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.

@@ -103,6 +103,18 @@ The repair changes only the proxy API version for exact Outlook draft readback f
 
 This remains built/tested evidence until the resulting main commit is deployed and one new owner-controlled iPhone send proves the production path.
 
+## 2026-10-06 persistent readback failure and session proxy-capability repair
+
+Owner screenshot IMG_3433 shows a new production attempt after the proxy-route release. The reply again reached the separate Send action and then recorded `SEND_FAILED`, safe category `invalid_request`, Stage **Read back approved draft** at 00:12:04 AWST, with no Sent-history success. No screenshot, mailbox body, recipient, content hash or provider identifier is committed.
+
+This retest disproves the previous API-version hypothesis as the demonstrated production root cause. The next inspection found a direct configuration contradiction in the shipped server client: every Composio session was created with `workbench: { enable: false, enable_proxy_execution: false }`, while the Outlook approved-send path later required that session's `proxy_execute` API for exact plaintext draft verification.
+
+Current Composio session documentation states that `enable_proxy_execution=false` removes proxy execution from the session. The separate `enable=false` setting disables remote workbench/code-execution tools. The repair therefore preserves `enable=false` and changes only `enable_proxy_execution` to `true`. This does not expose a generic proxy route to the browser or model: the Life Agent server still constructs the sole proxy call internally with a fixed Outlook toolkit, GET method, Microsoft Graph message path derived from the newly created draft ID, the plaintext body preference and a bounded field projection.
+
+The client contract test now requires both conditions: remote workbench stays disabled and session proxy execution is enabled for this server-only verification path. Existing reply regressions continue to prove callers cannot choose a proxy endpoint/method/headers/fields, and failed/ambiguous sends are never replayed. Branch GitHub Actions run 315 / `37339738143` passed the full `npm test` suite.
+
+This is built/tested evidence only until the resulting main commit is deployed and a new owner-controlled iPhone send proves production readback and submission.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the current shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
