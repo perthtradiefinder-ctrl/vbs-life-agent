@@ -64,8 +64,8 @@ function harness(behavior = 'success') {
     if (proxy) assert.deepEqual(request, {
       toolkit_slug: 'outlook', endpoint: 'https://graph.microsoft.com/v1.0/me/messages/synthetic-reply-draft', method: 'GET',
       parameters: [
-        { in: 'header', name: 'Prefer', value: 'outlook.body-content-type="text"' },
-        { in: 'query', name: '$select', value: 'id,isDraft,conversationId,subject,body,toRecipients,ccRecipients,bccRecipients,hasAttachments' }
+        { name: 'Prefer', value: 'outlook.body-content-type="text"', type: 'header' },
+        { name: '$select', value: 'id,isDraft,conversationId,subject,body,toRecipients,ccRecipients,bccRecipients,hasAttachments', type: 'query' }
       ]
     });
     calls.push({ slug, args });
