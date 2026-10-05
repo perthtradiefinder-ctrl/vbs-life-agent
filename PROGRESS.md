@@ -1,5 +1,16 @@
 # Progress
 
+## COMPOSIO-05B Doctor entry correction — 2026-10-06 — make diagnostics available before send
+
+- **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
+- **Production finding:** Netlify was already serving Doctor backend/main commit `e3588893d076accf826e3f1fc9910362503ed61a` as READY, but the owner correctly reported **No doctor** in the UI.
+- **Root cause:** the client only created **Run Outlook doctor** inside the failed-send catch path. That design required another Outlook send attempt to expose the diagnostic control, contradicting the stop-send rule.
+- **Built:** Outlook Explain now shows **Run Outlook doctor** before **Draft reply**. Outlook reply cards also prepend the same Doctor control in DRAFTED / REVIEW_REQUIRED / APPROVED states. The handler calls only the authenticated read-only `GET /api/pilot/outlook/doctor?messageId=…` route and returns before all reply prepare/edit/review/approve/send actions.
+- **Regression:** `scripts/reply-ui-test.mjs` now proves Doctor can run directly with `mailboxWrites=not_attempted` and without preparing or sending a reply. `scripts/pilot-check.mjs` asserts the proactive control and PWA cache `v16`.
+- **Verification:** GitHub Actions run 339 / `37357317295` **PASS** with full `npm test` at `712dc3ac221c831ca09905aac6b2a120e270924e`.
+- **Security invariants:** no provider write tool added; no send is required to reveal diagnostics; approval service is unchanged; Gmail path unchanged; Doctor output remains sanitized and read-only.
+- **Remaining blocker:** publish this exact head to existing production Netlify, verify production deploy commit, then owner runs Doctor on an Outlook message without sending anything.
+
 ## COMPOSIO-05B diagnostic reset — 2026-10-06 — stop speculative patches; Outlook Doctor built
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
