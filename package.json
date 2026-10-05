@@ -28,7 +28,7 @@
     "build": "npm test && npm run site:build",
     "composio:production:gate": "node scripts/composio-production-gate.mjs",
     "netlify:build": "npm run composio:production:gate && npm run site:build",
-    "reply:test": "node scripts/reply-workflow-test.mjs && node scripts/composio-outlook-reply-test.mjs && node scripts/reply-ui-test.mjs"
+    "reply:test": "node scripts/reply-workflow-test.mjs && node scripts/composio-outlook-reply-test.mjs && node scripts/outlook-doctor-test.mjs && node scripts/reply-ui-test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.1"
