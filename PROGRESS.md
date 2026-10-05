@@ -1,5 +1,17 @@
 # Progress
 
+## COMPOSIO-05B diagnostic reset — 2026-10-06 — stop speculative patches; Outlook Doctor built
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
+- **New production evidence:** sanitized owner screenshots show a post-deploy 00:52 AWST attempt still ended **SEND_FAILED / invalid_request / Read back approved draft** with no Sent-history success. A later 02:04 AWST attempt on a different source message ended **SEND_AMBIGUOUS / unavailable / Create reply draft**. No subject, body, recipient address, provider ID or screenshot is committed.
+- **Conclusion:** the production failure boundary varies by source message. The previous session-proxy-capability repair was not sufficient to close 05B. Further one-off transport/request guesses are stopped.
+- **Built:** an authenticated, read-only **Outlook Doctor** at the existing Life Agent server boundary. It checks: session availability and whether production is using a configured static session or a current created session; safe Outlook profile/account presence; selected source-message readability and direction relative to the primary connected identity; and the exact Composio proxy path through a metadata-only GET probe. It reports only fixed states/categories and performs **zero mailbox writes**.
+- **UI:** after an Outlook send is blocked, the reply card now offers **Run Outlook doctor**. The result shows Session, Account, Source, Proxy readback, Mailbox writes and a fixed recommendation. It never renders message content, email addresses, provider IDs, tokens or session IDs.
+- **Regression:** new doctor tests cover inbound-ready, self-authored-source, alias/unresolved, static-session proxy failure and session failure; anonymous doctor API access remains 401; authenticated actor binding and no-write state are asserted. PWA cache advances to v15.
+- **Verification:** branch GitHub Actions run 329 / `37354852705` **PASS** with the full `npm test` suite at `6a52ab9345d1e851b152f7038bd51f5c08c56fcd`.
+- **Security invariants:** doctor is authenticated, bounded and read-only; no failed approval is replayed; no provider write tool is called; no generic browser/model proxy is exposed; no mailbox content or secret is persisted in diagnostic output; Gmail path is unchanged.
+- **Remaining blocker:** publish the doctor to the existing Netlify production site and run it from the blocked Outlook reply. Use that production result to choose exactly one evidence-supported repair. Do **not** run another send until the doctor result is recorded.
+
 ## COMPOSIO-05B session proxy capability repair — 2026-10-06 — readback was disabled by session configuration
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
