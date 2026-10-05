@@ -10,7 +10,8 @@
 - **Regression:** `scripts/composio-client-test.mjs` now asserts both `workbench.enable === false` and `workbench.enable_proxy_execution === true`; existing reply tests continue to prove fixed-target proxy construction and no blind retries.
 - **Verification:** branch GitHub Actions run 315 / `37339738143` **PASS** with the full `npm test` suite.
 - **Security invariants:** no old approval replay; no direct provider send; no new write tool; no remote workbench; no browser/model generic proxy; no mailbox contents/credentials/tokens committed; exact-content approval, single-use claim and failure no-retry behavior unchanged; Gmail path unchanged.
-- **Remaining blocker:** publish this repair to the existing Netlify production site, then perform one **new** controlled iPhone Outlook draft → review → explicit approval → separate Send. A pass still requires one exact receipt/correct thread, sanitized Sent history/Audit and Gmail switch-back.
+- **Production publication:** main `53778efd5554afa6993e4176d08e8c575ee039bb`; GitHub Actions run 317 / `37339994806` **PASS**; Netlify deploy `6ac3ce29c4be2500088f3eb2` **READY** at that exact commit with one `pilot` function and zero deployment secret-scan matches across 2,891 files.
+- **Remaining blocker:** perform one **new** controlled iPhone Outlook draft → review → explicit approval → separate Send. A pass still requires one exact receipt/correct thread, sanitized Sent history/Audit and Gmail switch-back.
 
 ## COMPOSIO-05B readback proxy repair — 2026-10-05 — v3.1 proxy route corrected to v3
 
