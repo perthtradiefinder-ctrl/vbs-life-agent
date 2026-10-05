@@ -175,7 +175,8 @@ export async function handlePilotRequest(request, {
   outlookProvider = null,
   outlookConnectionFlow = null,
   outlookProviderMode = 'composio_session',
-  outlookAccountId = OUTLOOK_ACCOUNT_ID
+  outlookAccountId = OUTLOOK_ACCOUNT_ID,
+  outlookDoctor = null
 } = {}) {
   let route = '';
   let errorProvider = 'gmail';
@@ -214,6 +215,13 @@ export async function handlePilotRequest(request, {
       if (connectionFlow && typeof connectionFlow.disconnect === 'function') return connectionFlow.disconnect(request, session);
       if (oauth && typeof oauth.disconnect === 'function') return oauth.disconnect(request, session);
       return json({ error: 'connection_unavailable' }, 503);
+    }
+
+    if (route === 'outlook/doctor' && request.method === 'GET') {
+      if (typeof outlookDoctor !== 'function') return json({ error: 'outlook_doctor_unavailable' }, 503);
+      const messageId = url.searchParams.get('messageId');
+      if (!messageId || messageId.length > 2048) throw new EmailProviderError('invalid_request');
+      return json(await outlookDoctor({ messageId, actorId: session.userId }));
     }
 
     if (route === 'outlook/status' && request.method === 'GET') {
