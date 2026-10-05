@@ -10,6 +10,7 @@ import { ApprovalAuthority } from '../../src/approval/authority.mjs';
 import { AsyncCredentialVault } from '../../src/server/security/credential-vault.mjs';
 import { loadServerSecurityConfig } from '../../src/server/security/config.mjs';
 import { AsyncSessionStore } from '../../src/server/security/session-store.mjs';
+import { runOutlookDoctor } from '../../src/server/outlook-doctor.mjs';
 
 type Services = {
   oauth: GmailOAuthFlow | null;
@@ -424,6 +425,15 @@ export default async (request: Request) => {
       store: blobJsonStore('vbs-life-agent-outlook-replies')
     }) : null;
 
+    const outlookDoctor = outlookProvider ? ({ messageId }: { messageId: string }) => runOutlookDoctor({
+      provider: outlookProvider,
+      composioClient: configured.composioClient!,
+      getSessionId: configured.composioSessionProvider!,
+      messageId,
+      accountId: 'account_outlook_pilot',
+      sessionMode: env.COMPOSIO_SESSION_ID ? 'configured_static' : 'created_from_user'
+    }) : null;
+
     return handlePilotRequest(request, {
       env,
       fetchImpl: fetch,
@@ -436,7 +446,8 @@ export default async (request: Request) => {
       outlookProvider,
       outlookProviderMode: 'composio_session',
       replyWorkflow,
-      outlookReplyWorkflow
+      outlookReplyWorkflow,
+      outlookDoctor
     });
   }
 
