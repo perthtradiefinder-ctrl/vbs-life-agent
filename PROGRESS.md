@@ -9,7 +9,9 @@
 - **Regression:** `scripts/reply-ui-test.mjs` now proves Doctor can run directly with `mailboxWrites=not_attempted` and without preparing or sending a reply. `scripts/pilot-check.mjs` asserts the proactive control and PWA cache `v16`.
 - **Verification:** GitHub Actions run 339 / `37357317295` **PASS** with full `npm test` at `712dc3ac221c831ca09905aac6b2a120e270924e`.
 - **Security invariants:** no provider write tool added; no send is required to reveal diagnostics; approval service is unchanged; Gmail path unchanged; Doctor output remains sanitized and read-only.
-- **Remaining blocker:** publish this exact head to existing production Netlify, verify production deploy commit, then owner runs Doctor on an Outlook message without sending anything.
+- **Production deployment:** Netlify deploy `6ac3eec098c4fd0008aca793` is **READY** from main commit `71744243a36f1487c97d20f2b2fcdfaf57d21673`; 2 assets changed, 1 `pilot` function is deployed, and Netlify secret scanning found zero matches across 2,893 files.
+- **Main verification:** GitHub Actions run 342 / `37357532079` **PASS**.
+- **Remaining blocker:** owner production UAT only — reopen the PWA, open an Outlook message and confirm **Run Outlook doctor** is visible before any send, then run it once and return the sanitized result. Do not perform another send until that result is reviewed.
 
 ## COMPOSIO-05B diagnostic reset — 2026-10-06 — stop speculative patches; Outlook Doctor built
 
