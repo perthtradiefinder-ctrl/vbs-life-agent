@@ -523,9 +523,9 @@
       "outlook"
     ],
     "gmail_status": "production_passed",
-    "outlook_status": "composio_05a_passed_05b_diagnostic_doctor_deploy_required",
-    "status": "composio_05b_multi_stage_failure_doctor_built",
-    "note": "Gmail remains production passed. Outlook 05A is passed. Post-deploy 05B attempts now show both readback invalid_request and create-reply ambiguous/unavailable depending on the source message. Further speculative provider patches are stopped. A read-only authenticated Outlook Doctor is branch-tested and must be deployed/run before any new send repair."
+    "outlook_status": "composio_05a_passed_05b_doctor_main_ci_pass_deploy_verification_pending",
+    "status": "composio_05b_diagnostic_doctor_on_main",
+    "note": "Gmail remains production passed. Outlook 05A is passed. COMPOSIO-05B now has multiple production failure stages, so speculative patches are stopped. The read-only authenticated Outlook Doctor is on main and full CI passed; production deployment/UI verification plus one doctor result are required before any further send repair."
   },
   "deferred_providers": [
     "yahoo",
