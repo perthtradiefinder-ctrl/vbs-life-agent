@@ -314,6 +314,7 @@ function renderOutlookDoctor(card, result) {
     ['Account', result.checks?.account?.state || 'not_run'],
     ['Source', [result.checks?.source?.state, result.checks?.source?.direction].filter(Boolean).join(' · ')],
     ['Proxy readback', [result.checks?.proxyReadback?.state, result.checks?.proxyReadback?.http ? `HTTP ${result.checks.proxyReadback.http}` : '', result.checks?.proxyReadback?.category].filter(Boolean).join(' · ')],
+    ['Proxy reason', String(result.checks?.proxyReadback?.reason || 'not_classified').replaceAll('_', ' ')],
     ['Mailbox writes', result.checks?.mailboxWrites?.state || 'not_attempted'],
     ['Recommendation', String(result.recommendation || 'inspect_diagnostics').replaceAll('_', ' ')]
   ];
