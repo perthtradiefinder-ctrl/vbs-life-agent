@@ -1,5 +1,16 @@
 # Progress
 
+## COMPOSIO-05B proxy rejection classification — 2026-10-06 — key permission now a high-probability candidate
+
+- **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
+- **Production evidence:** owner reran Doctor after the deployed backend parameter-shape repair. Result remained **Session PASS**, **Account PASS**, **Source PASS · inbound_primary**, **Proxy readback FAIL · HTTP 400 · invalid_request**, **Mailbox writes not_attempted**. Therefore the `type=query/header` repair was not the complete production root cause.
+- **Current Composio permission contract:** current public Composio documentation states that **Session tool execution does not include session proxy execution**. A scoped Project API key needs a separate **Proxy Execute** permission, and denied proxy requests should have key scope checked before provider debugging. This matches the observed split — session creation and Outlook tools work, while the session proxy alone fails — but is treated as a high-probability candidate until production rejection text is safely classified.
+- **Built:** Doctor now reduces the server-held Composio proxy rejection to a fixed safe `Proxy reason` allowlist: `api_key_proxy_permission`, `session_proxy_disabled`, `proxy_domain_restriction`, `proxy_parameter_rejected`, `proxy_endpoint_rejected`, `proxy_toolkit_restriction`, `proxy_account_resolution`, `proxy_400_unclassified`, or `proxy_failure_unclassified`. The raw upstream message/code never leaves the server.
+- **UI:** Doctor renders only the safe **Proxy reason** plus the existing status/category/recommendation; PWA cache advances to v17.
+- **Verification:** `node scripts/outlook-doctor-test.mjs` **PASS**, `node scripts/pilot-check.mjs` **PASS**, and full `npm test` **PASS** in a local reconstruction from the CI-passed `netlify-source` artifact of application commit `cf38bd3b7ce7fde2135b30ec2519d12363dbe205` with the exact current branch code changes overlaid. GitHub Actions branch run 358 / `37364941390` is **queued** and is not claimed passed.
+- **Security invariants:** read-only Doctor only; no mailbox write; no old approval replay; no raw Composio/provider rejection text rendered or persisted; no API key value inspected; no generic proxy route exposed; Gmail unchanged.
+- **Remaining blocker:** deploy the safe classifier, rerun **Outlook Doctor** only, and read the fixed Proxy reason. If it reports `api_key_proxy_permission`, replace the Netlify `COMPOSIO_API_KEY` only with a new Composio Project key created with Proxy Execute permission; never paste the key into chat/repo/logs. Do not attempt another send until proxy readback passes.
+
 ## COMPOSIO-05B proxy parameter contract repair — 2026-10-06 — Doctor isolated HTTP 400
 
 - **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
