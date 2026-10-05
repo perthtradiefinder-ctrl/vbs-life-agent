@@ -9,7 +9,9 @@
 - **UI:** Doctor renders only the safe **Proxy reason** plus the existing status/category/recommendation; PWA cache advances to v17.
 - **Verification:** `node scripts/outlook-doctor-test.mjs` **PASS**, `node scripts/pilot-check.mjs` **PASS**, and full `npm test` **PASS** in a local reconstruction from the CI-passed `netlify-source` artifact of application commit `cf38bd3b7ce7fde2135b30ec2519d12363dbe205` with the exact current branch code changes overlaid. GitHub Actions branch run 358 / `37364941390` is **queued** and is not claimed passed.
 - **Security invariants:** read-only Doctor only; no mailbox write; no old approval replay; no raw Composio/provider rejection text rendered or persisted; no API key value inspected; no generic proxy route exposed; Gmail unchanged.
-- **Remaining blocker:** deploy the safe classifier, rerun **Outlook Doctor** only, and read the fixed Proxy reason. If it reports `api_key_proxy_permission`, replace the Netlify `COMPOSIO_API_KEY` only with a new Composio Project key created with Proxy Execute permission; never paste the key into chat/repo/logs. Do not attempt another send until proxy readback passes.
+- **Branch verification:** GitHub Actions run 361 / `37365610678` **PASS** with the full `npm test` suite on exact application/evidence commit `be1a2c8f1357c59e3de15f18a2683a8ee5bd92e5`. Main run 362 / `37365663305` is **queued** and is not claimed passed.
+- **Production deployment:** Netlify deploy `6ac3fece9a75f60009b49767` is **READY** at exact commit `be1a2c8f1357c59e3de15f18a2683a8ee5bd92e5`, with one `pilot` function and zero secret-scan matches across 2,893 files.
+- **Remaining blocker:** owner reruns **Outlook Doctor** only and returns the fixed **Proxy reason**. If it reports `api_key_proxy_permission`, create a new Composio Project API key with **Proxy Execute** permission and place it directly in Netlify as `COMPOSIO_API_KEY`; never paste the key into chat/repo/logs. Do not draft/approve/send until proxy readback passes.
 
 ## COMPOSIO-05B proxy parameter contract repair — 2026-10-06 — Doctor isolated HTTP 400
 
