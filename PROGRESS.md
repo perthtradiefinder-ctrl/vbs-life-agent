@@ -1,5 +1,18 @@
 # Progress
 
+## COMPOSIO-05B blocked — 2026-10-06 — production key lacks session proxy capability
+
+- **Story:** COMPOSIO-05B remains `passes=false` and is now **blocked** on external Composio Project API-key configuration. No later story exists in the current PRD.
+- **Production Doctor evidence:** owner screenshot IMG_3443 reports **Session PASS · created_from_user · requested_enabled**, **Account PASS**, **Source PASS · inbound_primary**, **Proxy readback FAIL · HTTP 403 · forbidden**, **Proxy reason: session proxy disabled**, **Mailbox writes: not_attempted**, recommendation **fix session proxy capability**.
+- **What this rules out:** the selected Outlook source is readable, account binding works, and Doctor performed zero writes. This is not a recipient/body/hash problem and no send-stage payload was reached.
+- **Session configuration recheck:** shipped `createSession()` already requests `workbench.enable_proxy_execution=true`. Remote workbench remains `enable=false`.
+- **Current Composio contract:** current Composio documentation explicitly shows sessions with sandbox/workbench disabled can still use `session.proxyExecute()`. It also states the session proxy route is granted only by the separate Project API-key permission **Proxy execute (Legacy) → Write only**; **Session tool execution** does not include it.
+- **Conclusion:** the production `COMPOSIO_API_KEY` does not have the required Proxy Execute capability (or is subject to the equivalent project-level denial). This is an external configuration blocker, not a code defect supported by the current evidence.
+- **Required external change:** create a new **Project API key in the same Composio project**, preserve the current key's required permissions, add **Proxy execute (Legacy): Write only**, and replace only Netlify `COMPOSIO_API_KEY`. Never paste the key into chat, GitHub, logs, Drive, Airtable or project files.
+- **After key rotation:** allow Netlify to restart/redeploy, then rerun **Outlook Doctor only**. A successful gate is **Proxy readback PASS**. Do not Draft reply / Approve / Send before that.
+- **Verification already green for the deployed code:** main GitHub Actions run 363 / `37366053138` **PASS**; Netlify deploy `6ac3ff314429b400086c5938` is **READY** at `c23a4167b057952f6fdfbd12bd48f761468c2659`, one `pilot` function, zero secret-scan matches across 2,893 files.
+- **Security invariants:** PASS — no mailbox write, no approval replay, no raw secret inspection, no generic proxy exposed to browser/model, Gmail unchanged.
+
 ## COMPOSIO-05B proxy rejection classification — 2026-10-06 — key permission now a high-probability candidate
 
 - **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
