@@ -63,6 +63,59 @@ async function exercise({ code, confirmed = true, success = false } = {}) {
   assert.equal(sends, 1, 'Repeated interaction must not replay the send request');
 }
 
+async function exerciseDoctor() {
+  let handler;
+  let doctorCalls = 0;
+  let rendered = null;
+  const doctor = {
+    dataset: { outlookDoctorMessageId: 'synthetic-source-message' },
+    disabled: false,
+    textContent: 'Run Outlook doctor',
+    closest: () => null
+  };
+  const context = vm.createContext({
+    mailDetail: {
+      addEventListener: (_event, callback) => { handler = callback; },
+      append() {}
+    },
+    window: {
+      confirm: () => false,
+      setTimeout: (callback) => { callback(); return 1; }
+    },
+    api: async (path) => {
+      doctorCalls++;
+      assert.equal(path, '/outlook/doctor?messageId=synthetic-source-message');
+      return {
+        status: 'attention',
+        recommendation: 'choose_inbound_message',
+        checks: { mailboxWrites: { state: 'not_attempted' } }
+      };
+    },
+    renderOutlookDoctor: (_container, result) => { rendered = result; },
+    providerPath: (path, provider) => `/${provider}${path}`,
+    connectionMessage: () => 'Synthetic connection error',
+    prepareReply: async () => { throw new Error('Doctor must not prepare or send a reply'); },
+    replyMessage: () => 'Synthetic reply error',
+    document: { createElement: () => ({ className: '', textContent: '' }) },
+    loadReplyActivity: async () => {}
+  });
+  vm.runInContext(handlerSource, context);
+  const event = {
+    target: {
+      closest: (selector) => selector === '[data-outlook-doctor-message-id]' ? doctor : null
+    }
+  };
+  await handler(event);
+  assert.equal(doctorCalls, 1);
+  assert.equal(rendered?.checks?.mailboxWrites?.state, 'not_attempted');
+  assert.equal(doctor.disabled, false);
+  assert.equal(doctor.textContent, 'Run Outlook doctor');
+}
+
+assert.ok(source.includes("doctor.dataset.outlookDoctorMessageId = messageId"), 'Outlook explanation must expose Doctor before Draft reply');
+assert.ok(source.includes("actions.prepend(doctor)"), 'Outlook reply card must expose Doctor before approval/send');
+await exerciseDoctor();
+
 for (const code of ['send_ambiguous_reconciliation_required', 'send_in_progress_reconciliation_required', 'send_failed_new_approval_required', 'request_timeout', 'authentication_required', 'approval_expired', 'content_changed', 'explicit_approval_required', undefined]) await exercise({ code });
 await exercise({ confirmed: false });
 await exercise({ success: true });
@@ -75,4 +128,4 @@ const auditContext = vm.createContext({
 vm.runInContext(source.slice(source.indexOf('function renderAuditItem('), source.indexOf('\nasync function loadReplyActivity()')) + '\nrenderAuditItem({failureStage:"update_reply",errorCode:"invalid_request"}); renderAuditItem({failureStage:"__proto__"}); renderAuditItem({failureStage:"UNTRUSTED_PRIVATE_STAGE"});', auditContext);
 assert.equal(auditFields.filter((f) => f.label === 'Stage').length, 1);
 assert.equal(auditFields.find((f) => f.label === 'Stage').value, 'Set approved draft content');
-console.log('Reply UI regression passed: cancel performs no send; pending/uncertain/failed outcomes block edits and retries, refresh activity, and preserve successful rendering.');
+console.log('Reply UI regression passed: Outlook Doctor is available before send without reply writes; cancel performs no send; failed outcomes remain blocked and non-retryable.');
