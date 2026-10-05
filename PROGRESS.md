@@ -1,5 +1,17 @@
 # Progress
 
+## COMPOSIO-05B proxy parameter contract repair — 2026-10-06 — Doctor isolated HTTP 400
+
+- **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
+- **Production Doctor evidence:** owner iPhone UAT returned **Session PASS** (`created_from_user · requested_enabled`), **Account PASS**, **Source PASS · inbound_primary**, **Proxy readback FAIL · HTTP 400 · invalid_request**, **Mailbox writes: not_attempted**, recommendation **inspect proxy contract**.
+- **Scope narrowed:** Outlook connection/account, selected source direction/readability and session availability are proven at this boundary. No mailbox write was attempted by Doctor.
+- **Current Composio contract evidence:** the current Composio session-proxy helper serializes each query/header parameter as `{name, value, type: 'query'|'header'}`; its direct-backend regression asserts that shape. A separate read-only Microsoft Graph proxy request succeeded through the current helper with query/header parameters.
+- **Root cause:** Life Agent's direct REST call used `{in: 'query'|'header', name, value}`. That shape is accepted by some SDK-side normalization code, but Life Agent bypasses that normalization and posts directly to the session `proxy_execute` backend, matching the production HTTP 400.
+- **Built:** change only Doctor probe and exact-draft readback parameter objects from `in` to backend `type`. Keep the existing v3 session proxy route, Outlook toolkit, GET method, encoded provider message ID, fixed field projection and plaintext `Prefer` header.
+- **Regression:** COMPOSIO-05B synthetic test now asserts the exact Doctor and draft-readback parameter arrays and confirms no parameter contains an `in` property.
+- **Security invariants:** fixed server-only readback remains authenticated and GET-only; no generic proxy is exposed; no provider write tool is added; no approval/retry rule changes; Gmail path unchanged.
+- **Remaining blocker:** full branch CI, merge/deploy to the existing Netlify site, rerun **Outlook Doctor**. Only if Doctor reports readback PASS should one new controlled draft → review → approval → Send UAT be attempted.
+
 ## COMPOSIO-05B Doctor entry correction — 2026-10-06 — make diagnostics available before send
 
 - **Story:** COMPOSIO-05B remains the sole eligible story; `passes=false`.
