@@ -125,6 +125,16 @@ A separate read-only Composio proxy request to Microsoft Graph succeeded using t
 
 Synthetic coverage now requires the exact current parameter arrays and asserts that no `in` property survives into the backend request. Production Doctor rerun is required before another Outlook send attempt.
 
+## 2026-10-06 Doctor rerun — proxy rejection classification
+
+The production Doctor was rerun after the proxy parameter-shape deployment and still returned HTTP 400 / `invalid_request` at the fixed proxy readback, while session, Outlook account, source-message read/direction and the no-write condition all passed. That production result disproves the parameter-shape change as the complete root cause.
+
+Current Composio Project API-key documentation states that session tool execution and session proxy execution are separate permission areas. A scoped Project key must explicitly allow **Proxy Execute**; Composio advises checking key scope before continuing provider debugging when proxy calls are denied. The observed production split is consistent with that condition because session creation and allowlisted Outlook tools work while the proxy alone fails. It is not yet marked proven because Life Agent intentionally strips raw upstream errors from the browser.
+
+The next diagnostic change does not alter Outlook, Microsoft permissions, write tools or approval behavior. It classifies the server-side Composio rejection into a fixed safe allowlist and renders only that classification as **Proxy reason**. Raw provider/Composio text, request payloads, email addresses, message IDs, connected-account IDs, API keys and session identifiers remain excluded. The fixed classifications cover API-key proxy permission, session proxy disabled, domain restriction, malformed proxy parameters/endpoint, toolkit restriction, account resolution and an unclassified fallback.
+
+Local verification passed the Doctor regression, pilot shell check and the full `npm test` suite using a reconstruction from the previously CI-passed Netlify source artifact with the current branch code changes overlaid. Branch GitHub Actions is queued and is not represented as passed evidence. Production Doctor rerun is required before any further send attempt.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the current shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
