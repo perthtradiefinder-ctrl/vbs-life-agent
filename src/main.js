@@ -195,6 +195,7 @@ function renderReplyDraft(draft, approval = null) {
   card.dataset.subject = draft.subject || '';
   card.dataset.accountLabel = draft.accountLabel || draft.accountId || 'account_gmail_pilot';
   card.dataset.draftId = draft.id;
+  card.dataset.sourceMessageId = draft.sourceMessageId || '';
   card.dataset.contentHash = draft.contentHash;
   const primaryRecipient = draft?.recipients?.to?.[0] || {};
   card.dataset.recipientAddress = primaryRecipient.address || '';
@@ -284,6 +285,38 @@ function renderReplyDraft(draft, approval = null) {
   card.append(kicker, title, to, context, body, status, actions);
   mailDetail.append(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderOutlookDoctor(card, result) {
+  card.querySelector('.outlook-doctor')?.remove();
+  const panel = document.createElement('section');
+  panel.className = 'outlook-doctor';
+  const title = document.createElement('h4');
+  title.textContent = 'Outlook doctor';
+  const summary = document.createElement('p');
+  summary.className = 'status-line';
+  summary.textContent = result.status === 'ready'
+    ? 'Read-only diagnostics passed. No mailbox write was attempted.'
+    : 'Diagnostics found a condition that should be resolved before another send.';
+  const facts = document.createElement('ul');
+  facts.className = 'mail-detail__facts';
+  const rows = [
+    ['Session', [result.checks?.session?.state, result.checks?.session?.mode, result.checks?.session?.proxyCapability].filter(Boolean).join(' · ')],
+    ['Account', result.checks?.account?.state || 'not_run'],
+    ['Source', [result.checks?.source?.state, result.checks?.source?.direction].filter(Boolean).join(' · ')],
+    ['Proxy readback', [result.checks?.proxyReadback?.state, result.checks?.proxyReadback?.http ? `HTTP ${result.checks.proxyReadback.http}` : '', result.checks?.proxyReadback?.category].filter(Boolean).join(' · ')],
+    ['Mailbox writes', result.checks?.mailboxWrites?.state || 'not_attempted'],
+    ['Recommendation', String(result.recommendation || 'inspect_diagnostics').replaceAll('_', ' ')]
+  ];
+  for (const [label, value] of rows) {
+    const item = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = label + ': ';
+    item.append(strong, document.createTextNode(value || 'unknown'));
+    facts.append(item);
+  }
+  panel.append(title, summary, facts);
+  card.append(panel);
 }
 
 async function prepareReply(messageId, provider = activeProvider) {
@@ -802,6 +835,24 @@ mailDetail.addEventListener('click', async (event) => {
   const textarea = card?.querySelector('.reply-review__body');
   const status = card?.querySelector('.reply-review__status');
   if (!card || !textarea || !status) return;
+
+  if (action.dataset.replyAction === 'doctor') {
+    action.disabled = true;
+    status.textContent = 'Running read-only Outlook diagnostics. No email will be sent.';
+    try {
+      const result = await api('/outlook/doctor?messageId=' + encodeURIComponent(card.dataset.sourceMessageId || ''));
+      renderOutlookDoctor(card, result);
+      status.textContent = result.status === 'ready'
+        ? 'Outlook doctor passed the read-only checks.'
+        : 'Outlook doctor found a blocker. Do not retry sending yet.';
+    } catch (error) {
+      status.textContent = 'Outlook doctor could not complete: ' + (error.code || 'diagnostic_unavailable');
+    } finally {
+      action.disabled = false;
+    }
+    return;
+  }
+
   if (card.dataset.sendBlocked === 'true') return;
 
   if (action.dataset.replyAction === 'enable-edit') {
@@ -905,7 +956,16 @@ mailDetail.addEventListener('click', async (event) => {
     }
   } catch (error) {
     if (card.dataset.sendBlocked === 'true') {
-      card.querySelector('.reply-review__actions')?.replaceChildren();
+      const actions = card.querySelector('.reply-review__actions');
+      actions?.replaceChildren();
+      if (card.dataset.provider === 'outlook' && card.dataset.sourceMessageId) {
+        const doctor = document.createElement('button');
+        doctor.type = 'button';
+        doctor.className = 'secondary-button';
+        doctor.textContent = 'Run Outlook doctor';
+        doctor.dataset.replyAction = 'doctor';
+        actions?.append(doctor);
+      }
       status.textContent = ['send_ambiguous_reconciliation_required', 'send_in_progress_reconciliation_required', 'send_failed_new_approval_required'].includes(error.code)
         ? replyMessage(error.code)
         : ['approval_expired', 'content_changed', 'explicit_approval_required'].includes(error.code)
