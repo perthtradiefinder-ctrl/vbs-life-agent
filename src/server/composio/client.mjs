@@ -327,6 +327,27 @@ export function createComposioClient({
 
     // Fixed, read-only request for exact approval readback. No caller-selected URL,
     // method, fields or headers and no browser/model route to a generic proxy.
+    async probeOutlookProxyRead({ sessionId, messageId } = {}) {
+      const id = requireValue(messageId, 'OUTLOOK_MESSAGE_ID');
+      if (id.length > 2048) throw new ComposioGatewayError('Invalid Outlook message ID', { status: 400, code: 'invalid_message_id' });
+      const result = await request(`/api/v3/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/proxy_execute`, {
+        method: 'POST',
+        body: {
+          toolkit_slug: 'outlook',
+          endpoint: `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}`,
+          method: 'GET',
+          parameters: [
+            { in: 'query', name: '$select', value: 'id,isDraft,conversationId' }
+          ]
+        }
+      });
+      if (result?.status !== 200 || (result.error !== undefined && result.error !== null)
+        || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
+        throw new ComposioGatewayError('Outlook proxy probe unavailable', { status: 502, code: 'proxy_probe_unconfirmed' });
+      }
+      return result.data;
+    },
+
     async fetchOutlookReplyDraft({ sessionId, messageId } = {}) {
       const id = requireValue(messageId, 'OUTLOOK_DRAFT_ID');
       // Microsoft Graph message identifiers are opaque and must not be assigned a format-specific
