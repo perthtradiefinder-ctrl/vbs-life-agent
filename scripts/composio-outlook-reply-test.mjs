@@ -219,11 +219,14 @@ for (const [slug, stage] of [
 
 // Caller input cannot choose a proxy method, target, fields or headers.
 let boundedRead;
+let boundedReadUrl;
 const boundedClient = createComposioClient({ apiKey: 'synthetic-test-key', fetchImpl: async (_url, options) => {
+  boundedReadUrl = _url;
   boundedRead = JSON.parse(options.body);
   return new Response(JSON.stringify({ status: 200, data: { id: 'synthetic-draft' } }));
 } });
 await boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: '../draft?query=1', endpoint: 'https://synthetic.test', method: 'DELETE' });
+assert.equal(boundedReadUrl, 'https://backend.composio.dev/api/v3/tool_router/session/synthetic-session/proxy_execute');
 assert.equal(boundedRead.endpoint, 'https://graph.microsoft.com/v1.0/me/messages/..%2Fdraft%3Fquery%3D1');
 assert.equal(boundedRead.method, 'GET');
 assert.equal(boundedRead.toolkit_slug, 'outlook');

@@ -91,6 +91,18 @@ The 240-character threshold was not part of the discovered Composio schema or a 
 
 Synthetic coverage now passes a 512-character opaque draft ID through the readback builder and verifies exact URL encoding and fixed proxy targeting. Values above 2048 are still rejected. Branch GitHub Actions run 306 / `37124604215` passed the full `npm test` suite. This is synthetically verified only until production deploy and a new controlled iPhone send complete.
 
+## 2026-10-05 readback-stage retest and Composio proxy-route repair
+
+Owner screenshots IMG_3427–IMG_3431 show a fresh controlled production attempt after the opaque-ID-bound release. The reply progressed through preparation, editing, review, explicit approval and separate Send, then at 23:56:57 AWST recorded `SEND_FAILED`, safe category `invalid_request`, Stage **Read back approved draft**. Outlook Sent history remained empty. No screenshot, content hash, mailbox body, recipient, provider ID or account identifier is committed.
+
+This retest disproves the prior assertion that the 240-character provider-ID check was the demonstrated production root cause. That defensive-bound change remains harmless, but it did not move the failure stage.
+
+The next inspection compared the server readback call with the current Composio implementation rather than another mailbox hypothesis. Composio's current public workbench shim and its regression use the public session proxy route `/api/v3/tool_router/session/{session}/proxy_execute`. Life Agent's `fetchOutlookReplyDraft` alone called `/api/v3.1/tool_router/session/{session}/proxy_execute`. The write tools are executed separately and had already progressed successfully to the readback stage, so this mismatch is isolated to the read-only verification request.
+
+The repair changes only the proxy API version for exact Outlook draft readback from v3.1 to v3. It does not change the Outlook write allowlist, create/update/send arguments, approval state machine, provider message ID, endpoint host, HTTP method, plaintext preference, selected fields, recipient/body/thread validation or duplicate-send controls. A synthetic regression now asserts the exact v3 backend proxy URL. Branch GitHub Actions run 311 / `37337661019` passed the full `npm test` suite.
+
+This remains built/tested evidence until the resulting main commit is deployed and one new owner-controlled iPhone send proves the production path.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the current shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.

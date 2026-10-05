@@ -330,7 +330,7 @@ export function createComposioClient({
       // Microsoft Graph message identifiers are opaque and must not be assigned a format-specific
       // length assumption. Keep a defensive transport bound while allowing long provider IDs.
       if (id.length > 2048) throw new ComposioGatewayError('Invalid Outlook draft ID', { status: 400, code: 'invalid_draft_id' });
-      const result = await request(`/api/v3.1/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/proxy_execute`, {
+      const result = await request(`/api/v3/tool_router/session/${encodeURIComponent(requireValue(sessionId, 'COMPOSIO_SESSION_ID'))}/proxy_execute`, {
         method: 'POST',
         body: {
           toolkit_slug: 'outlook',

@@ -1,5 +1,17 @@
 # Progress
 
+## COMPOSIO-05B readback proxy repair — 2026-10-05 — v3.1 proxy route corrected to v3
+
+- **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`; no later story is started.
+- **Production iPhone evidence:** owner screenshots IMG_3427–IMG_3431 show a new post-repair attempt progressing Reply prepared → Reply edited → Review requested → Approval granted → Send started, then **SEND_FAILED** at 23:56:57 AWST with Error `invalid_request`, Stage **Read back approved draft**. Outlook Sent history remains empty. The failed approval stays blocked and is not retried.
+- **Prior hypothesis corrected:** the 2048-character opaque-ID repair did not change the production outcome, so the earlier 240-character length check was not the demonstrated production root cause.
+- **Current Composio contract:** current Composio workbench/helper implementation and public shim regression use `/api/v3/tool_router/session/{session}/proxy_execute`. Life Agent's readback alone called `/api/v3.1/tool_router/session/{session}/proxy_execute`; create/update execution uses a different API path and is already passing.
+- **Built:** change only the server-side Outlook exact-readback proxy route from `v3.1` to `v3`. Fixed Outlook toolkit, GET method, absolute Microsoft Graph target, plaintext preference, bounded selected fields and caller isolation are unchanged.
+- **Regression:** synthetic readback now asserts the exact Composio backend URL is `https://backend.composio.dev/api/v3/tool_router/session/synthetic-session/proxy_execute`, preventing a return to the unsupported v3.1 proxy path.
+- **Verification:** branch GitHub Actions run 311 / `37337661019` **PASS** with the full `npm test` suite.
+- **Security invariants:** no old approval replay; no direct provider send; no new write tool; no mailbox body/recipient/token/credential in repository evidence; exact-content approval, single-use send claim and ambiguous/failure no-retry behavior unchanged; Gmail code path unchanged.
+- **Remaining blocker:** publish this server repair to the existing Netlify production site, then perform one **new** controlled iPhone Outlook draft → review → explicit approval → separate Send. A pass still requires one exact receipt/correct thread, sanitized Sent history/Audit and Gmail switch-back.
+
 ## COMPOSIO-05B readback repair — 2026-10-03 — invalid_request localized to opaque draft-ID bound
 
 - **Story:** COMPOSIO-05B remains the sole eligible story with `passes=false`.
