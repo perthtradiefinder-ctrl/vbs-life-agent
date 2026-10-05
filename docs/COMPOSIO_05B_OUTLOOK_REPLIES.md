@@ -115,6 +115,16 @@ The client contract test now requires both conditions: remote workbench stays di
 
 This is built/tested evidence only until the resulting main commit is deployed and a new owner-controlled iPhone send proves production readback and submission.
 
+## 2026-10-06 production Doctor result — proxy parameter contract isolated
+
+The production Outlook Doctor provided the first clean boundary measurement: session passed, account passed, the selected source was readable and classified as inbound to the primary connected identity, and no mailbox write was attempted. The only failing check was the fixed server proxy readback: HTTP 400 / `invalid_request`.
+
+Inspection of the current Composio helper and its direct-backend regression showed that session-proxy query/header parameters are serialized as `{ name, value, type }`, where `type` is `query` or `header`. Life Agent instead posted `{ in, name, value }` directly to the backend route. SDK-side code can normalize `in` as an alias, but Life Agent's direct REST request does not pass through that SDK normalization layer.
+
+A separate read-only Composio proxy request to Microsoft Graph succeeded using the current helper-generated query/header parameter shape. The repair therefore changes only the fixed proxy parameter objects used by the Doctor probe and exact draft readback. It does not change the session route, connected account, Outlook permissions, write tools, approval hash, recipient/body/thread validation, duplicate-send controls or ambiguous-send handling.
+
+Synthetic coverage now requires the exact current parameter arrays and asserts that no `in` property survives into the backend request. Production Doctor rerun is required before another Outlook send attempt.
+
 ## Required post-fix production iPhone UAT
 
 1. First reconcile the earlier uncertain attempts in Outlook Sent Items and Drafts. Do not resend old approvals or infer receipt from a reply draft appearing in Mail. Then open the existing production Life Agent on iPhone and refresh to the current shell. Select Outlook. Use a controlled test conversation from an address the owner can receive at; do not send a test reply to automated Microsoft account notices.
