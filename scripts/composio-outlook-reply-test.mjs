@@ -225,11 +225,25 @@ const boundedClient = createComposioClient({ apiKey: 'synthetic-test-key', fetch
   boundedRead = JSON.parse(options.body);
   return new Response(JSON.stringify({ status: 200, data: { id: 'synthetic-draft' } }));
 } });
+await boundedClient.probeOutlookProxyRead({ sessionId: 'synthetic-session', messageId: '../source?query=1', endpoint: 'https://synthetic.test', method: 'DELETE' });
+assert.equal(boundedReadUrl, 'https://backend.composio.dev/api/v3/tool_router/session/synthetic-session/proxy_execute');
+assert.equal(boundedRead.endpoint, 'https://graph.microsoft.com/v1.0/me/messages/..%2Fsource%3Fquery%3D1');
+assert.equal(boundedRead.method, 'GET');
+assert.equal(boundedRead.toolkit_slug, 'outlook');
+assert.deepEqual(boundedRead.parameters, [
+  { name: '$select', value: 'id,isDraft,conversationId', type: 'query' }
+]);
+
 await boundedClient.fetchOutlookReplyDraft({ sessionId: 'synthetic-session', messageId: '../draft?query=1', endpoint: 'https://synthetic.test', method: 'DELETE' });
 assert.equal(boundedReadUrl, 'https://backend.composio.dev/api/v3/tool_router/session/synthetic-session/proxy_execute');
 assert.equal(boundedRead.endpoint, 'https://graph.microsoft.com/v1.0/me/messages/..%2Fdraft%3Fquery%3D1');
 assert.equal(boundedRead.method, 'GET');
 assert.equal(boundedRead.toolkit_slug, 'outlook');
+assert.deepEqual(boundedRead.parameters, [
+  { name: 'Prefer', value: 'outlook.body-content-type="text"', type: 'header' },
+  { name: '$select', value: 'id,isDraft,conversationId,subject,body,toRecipients,ccRecipients,bccRecipients,hasAttachments', type: 'query' }
+]);
+assert.equal(boundedRead.parameters.some((parameter) => Object.hasOwn(parameter, 'in')), false);
 // Provider message IDs are opaque. Long IDs must survive readback unchanged rather than
 // being rejected by an application-defined 240-character assumption.
 const longOpaqueDraftId = 'x'.repeat(512);
