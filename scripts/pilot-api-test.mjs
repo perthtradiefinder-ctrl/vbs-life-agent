@@ -44,7 +44,8 @@ const anonymousRequests = [
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ question: 'appointment' })
   }),
-  new Request(base + '/outlook/explain?messageId=message_fake_primary_1')
+  new Request(base + '/outlook/explain?messageId=message_fake_primary_1'),
+  new Request(base + '/outlook/doctor?messageId=message_fake_primary_1')
 ];
 
 for (const request of anonymousRequests) {
@@ -208,6 +209,28 @@ response = await handlePilotRequest(authenticatedRequest('/outlook/explain?messa
 });
 assert.equal(response.status, 200);
 assert.equal((await read(response)).evidence.messageId, 'message_fake_primary_1');
+
+response = await handlePilotRequest(authenticatedRequest('/outlook/doctor?messageId=message_fake_primary_1'), {
+  outlookProvider: provider,
+  outlookAccountId: 'account_fake_primary',
+  outlookDoctor: async ({ messageId, actorId }) => ({
+    status: 'ready',
+    recommendation: 'controlled_send_candidate',
+    checks: {
+      session: { state: 'pass', mode: 'synthetic', proxyCapability: 'requested_enabled' },
+      account: { state: 'pass' },
+      source: { state: 'pass', direction: 'inbound_primary', messageIdAccepted: messageId === 'message_fake_primary_1', actorBound: actorId === 'synthetic-user' },
+      proxyReadback: { state: 'pass', http: 200 },
+      mailboxWrites: { state: 'not_attempted' }
+    }
+  }),
+  authenticate: authenticated
+});
+assert.equal(response.status, 200);
+const doctorPayload = await read(response);
+assert.equal(doctorPayload.status, 'ready');
+assert.equal(doctorPayload.checks.source.actorBound, true);
+assert.equal(doctorPayload.checks.mailboxWrites.state, 'not_attempted');
 
 response = await handlePilotRequest(authenticatedRequest('/outlook/status'), {
   authenticate: authenticated
