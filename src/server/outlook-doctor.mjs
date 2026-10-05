@@ -26,6 +26,57 @@ function failure(error) {
   return { state: 'fail', http, category };
 }
 
+function proxyFailureReason(error) {
+  const text = [error?.code, error?.message]
+    .filter((value) => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
+
+  if ((text.includes('proxy') && text.includes('api key'))
+    || (text.includes('proxy execute') && (text.includes('permission') || text.includes('allowed') || text.includes('access')))) {
+    return 'api_key_proxy_permission';
+  }
+  if ((text.includes('proxy') && text.includes('disabled'))
+    || text.includes('enable_proxy_execution')
+    || (text.includes('workbench') && text.includes('disabled'))
+    || (text.includes('sandbox') && text.includes('disabled'))) {
+    return 'session_proxy_disabled';
+  }
+  if (text.includes('cross-domain') || text.includes('cross domain')
+    || (text.includes('domain') && text.includes('same'))) {
+    return 'proxy_domain_restriction';
+  }
+  if (text.includes('parameter') || text.includes('query parameter') || text.includes('header parameter')) {
+    return 'proxy_parameter_rejected';
+  }
+  if (text.includes('endpoint') || text.includes('invalid url') || text.includes('invalid uri')) {
+    return 'proxy_endpoint_rejected';
+  }
+  if ((text.includes('toolkit') && text.includes('not enabled'))
+    || (text.includes('toolkit') && text.includes('not allowed'))) {
+    return 'proxy_toolkit_restriction';
+  }
+  if ((text.includes('connected account') || text.includes('account')) && (text.includes('not found') || text.includes('resolve'))) {
+    return 'proxy_account_resolution';
+  }
+  if (Number.isInteger(error?.status) && error.status === 400) return 'proxy_400_unclassified';
+  return 'proxy_failure_unclassified';
+}
+
+function proxyRecommendation(reason, sessionMode) {
+  if (reason === 'api_key_proxy_permission') return 'enable_proxy_execute_on_project_key';
+  if (reason === 'session_proxy_disabled') {
+    return sessionMode === 'configured_static'
+      ? 'replace_or_recreate_static_session'
+      : 'fix_session_proxy_capability';
+  }
+  if (['proxy_domain_restriction', 'proxy_parameter_rejected', 'proxy_endpoint_rejected', 'proxy_toolkit_restriction'].includes(reason)) {
+    return 'fix_proxy_request_contract';
+  }
+  if (reason === 'proxy_account_resolution') return 'fix_account_binding';
+  return 'inspect_proxy_backend_rejection';
+}
+
 function address(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -128,12 +179,11 @@ export async function runOutlookDoctor({
     if (probe?.id !== message.providerMessageId) throw new Error('proxy source mismatch');
     checks.proxyReadback = { state: 'pass', http: 200 };
   } catch (error) {
-    checks.proxyReadback = failure(error);
+    const reason = proxyFailureReason(error);
+    checks.proxyReadback = { ...failure(error), reason };
     return {
       status: 'attention',
-      recommendation: sessionMode === 'configured_static'
-        ? 'replace_or_recreate_static_session'
-        : 'inspect_proxy_contract',
+      recommendation: proxyRecommendation(reason, sessionMode),
       checks
     };
   }
