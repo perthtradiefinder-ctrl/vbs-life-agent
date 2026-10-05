@@ -129,7 +129,9 @@ export function createComposioClient({
             enable_wait_for_connections: false,
             enable_connection_removal: true
           },
-          workbench: { enable: false, enable_proxy_execution: false }
+          // Keep remote workbench/code execution disabled, but permit the server-only
+          // fixed Outlook draft readback proxy required by COMPOSIO-05B.
+          workbench: { enable: false, enable_proxy_execution: true }
         }
       });
     },
