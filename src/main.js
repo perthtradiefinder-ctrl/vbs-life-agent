@@ -282,6 +282,15 @@ function renderReplyDraft(draft, approval = null) {
     actions.append(edit, send);
   }
 
+  if ((draft.providerType || 'gmail') === 'outlook' && draft.sourceMessageId && draft.state !== 'SENT') {
+    const doctor = document.createElement('button');
+    doctor.type = 'button';
+    doctor.className = 'secondary-button';
+    doctor.textContent = 'Run Outlook doctor';
+    doctor.dataset.outlookDoctorMessageId = draft.sourceMessageId;
+    actions.prepend(doctor);
+  }
+
   card.append(kicker, title, to, context, body, status, actions);
   mailDetail.append(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -501,6 +510,15 @@ async function showExplanation(messageId) {
 
     mailDetail.append(heading, summary, facts, evidence);
     {
+      if (provider === 'outlook') {
+        const doctor = document.createElement('button');
+        doctor.type = 'button';
+        doctor.className = 'secondary-button mail-detail__reply';
+        doctor.textContent = 'Run Outlook doctor';
+        doctor.dataset.outlookDoctorMessageId = messageId;
+        mailDetail.append(doctor);
+      }
+
       const reply = document.createElement('button');
       reply.type = 'button';
       reply.className = 'primary-button mail-detail__reply';
@@ -813,6 +831,31 @@ importantList.addEventListener('click', async (event) => {
 });
 
 mailDetail.addEventListener('click', async (event) => {
+  const doctor = event.target.closest('[data-outlook-doctor-message-id]');
+  if (doctor) {
+    doctor.disabled = true;
+    const originalText = doctor.textContent;
+    doctor.textContent = 'Checking Outlook…';
+    try {
+      const result = await api('/outlook/doctor?messageId=' + encodeURIComponent(doctor.dataset.outlookDoctorMessageId || ''));
+      const container = doctor.closest('.reply-review') || mailDetail;
+      renderOutlookDoctor(container, result);
+      doctor.textContent = result.status === 'ready' ? 'Doctor passed' : 'Doctor found blocker';
+    } catch (error) {
+      doctor.textContent = 'Doctor unavailable';
+      const message = document.createElement('p');
+      message.className = 'status-line';
+      message.textContent = 'Outlook doctor could not complete: ' + (error.code || 'diagnostic_unavailable');
+      (doctor.closest('.reply-review') || mailDetail).append(message);
+    } finally {
+      window.setTimeout(() => {
+        doctor.textContent = originalText;
+        doctor.disabled = false;
+      }, 1200);
+    }
+    return;
+  }
+
   const draftReply = event.target.closest('[data-reply-message-id]');
   if (draftReply) {
     draftReply.disabled = true;
@@ -835,23 +878,6 @@ mailDetail.addEventListener('click', async (event) => {
   const textarea = card?.querySelector('.reply-review__body');
   const status = card?.querySelector('.reply-review__status');
   if (!card || !textarea || !status) return;
-
-  if (action.dataset.replyAction === 'doctor') {
-    action.disabled = true;
-    status.textContent = 'Running read-only Outlook diagnostics. No email will be sent.';
-    try {
-      const result = await api('/outlook/doctor?messageId=' + encodeURIComponent(card.dataset.sourceMessageId || ''));
-      renderOutlookDoctor(card, result);
-      status.textContent = result.status === 'ready'
-        ? 'Outlook doctor passed the read-only checks.'
-        : 'Outlook doctor found a blocker. Do not retry sending yet.';
-    } catch (error) {
-      status.textContent = 'Outlook doctor could not complete: ' + (error.code || 'diagnostic_unavailable');
-    } finally {
-      action.disabled = false;
-    }
-    return;
-  }
 
   if (card.dataset.sendBlocked === 'true') return;
 
@@ -963,7 +989,7 @@ mailDetail.addEventListener('click', async (event) => {
         doctor.type = 'button';
         doctor.className = 'secondary-button';
         doctor.textContent = 'Run Outlook doctor';
-        doctor.dataset.replyAction = 'doctor';
+        doctor.dataset.outlookDoctorMessageId = card.dataset.sourceMessageId;
         actions?.append(doctor);
       }
       status.textContent = ['send_ambiguous_reconciliation_required', 'send_in_progress_reconciliation_required', 'send_failed_new_approval_required'].includes(error.code)
