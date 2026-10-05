@@ -10,7 +10,9 @@
 - **Built:** change only Doctor probe and exact-draft readback parameter objects from `in` to backend `type`. Keep the existing v3 session proxy route, Outlook toolkit, GET method, encoded provider message ID, fixed field projection and plaintext `Prefer` header.
 - **Regression:** COMPOSIO-05B synthetic test now asserts the exact Doctor and draft-readback parameter arrays and confirms no parameter contains an `in` property.
 - **Security invariants:** fixed server-only readback remains authenticated and GET-only; no generic proxy is exposed; no provider write tool is added; no approval/retry rule changes; Gmail path unchanged.
-- **Remaining blocker:** full branch CI, merge/deploy to the existing Netlify site, rerun **Outlook Doctor**. Only if Doctor reports readback PASS should one new controlled draft → review → approval → Send UAT be attempted.
+- **Verification:** branch GitHub Actions run 350 / `37362821561` **PASS** and main run 351 / `37362912666` **PASS** with the full `npm test` suite.
+- **Production deployment:** Netlify deploy `6ac3f8e6a5a0b800085c564c` is **READY** at application commit `cf38bd3b7ce7fde2135b30ec2519d12363dbe205`, with one `pilot` function and zero secret-scan matches across 2,893 files.
+- **Remaining blocker:** owner reruns **Outlook Doctor** only. If Proxy readback changes to **PASS**, proceed to one new controlled draft → review → explicit approval → separate Send. If Doctor still fails, use that exact safe status as the next evidence boundary; do not send.
 
 ## COMPOSIO-05B Doctor entry correction — 2026-10-06 — make diagnostics available before send
 
