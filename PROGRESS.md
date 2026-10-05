@@ -11,6 +11,7 @@
 - **Required external change:** create a new **Project API key in the same Composio project**, preserve the current key's required permissions, add **Proxy execute (Legacy): Write only**, and replace only Netlify `COMPOSIO_API_KEY`. Never paste the key into chat, GitHub, logs, Drive, Airtable or project files.
 - **After key rotation:** allow Netlify to restart/redeploy, then rerun **Outlook Doctor only**. A successful gate is **Proxy readback PASS**. Do not Draft reply / Approve / Send before that.
 - **Verification already green for the deployed code:** main GitHub Actions run 363 / `37366053138` **PASS**; Netlify deploy `6ac3ff314429b400086c5938` is **READY** at `c23a4167b057952f6fdfbd12bd48f761468c2659`, one `pilot` function, zero secret-scan matches across 2,893 files.
+- **Verification for this blocked-state update:** full `npm test` **PASS** on the exact PRD/PROGRESS change applied over the CI-passed run 363 source artifact. Build control reports **no eligible story is available** while COMPOSIO-05B is blocked; secret scan, provider, approval, Outlook reply/Doctor, pilot and Composio contract tests all pass.
 - **Security invariants:** PASS — no mailbox write, no approval replay, no raw secret inspection, no generic proxy exposed to browser/model, Gmail unchanged.
 
 ## COMPOSIO-05B proxy rejection classification — 2026-10-06 — key permission now a high-probability candidate
